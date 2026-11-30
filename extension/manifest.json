@@ -1,0 +1,53 @@
+{
+  "manifest_version": 3,
+  "name": "雙語課堂 · Udemy 和 YouTube 繁體中文字幕",
+  "short_name": "雙語課堂",
+  "version": "0.10.1",
+  "description": "將 Udemy 和 YouTube 的英文字幕翻成繁體中文，支援雙語顯示。按 Alt+Q 翻譯網頁，或按住 Ctrl 翻譯游標下方的文字。",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "optional_permissions": ["nativeMessaging"],
+  "host_permissions": ["https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://edge.microsoft.com/*", "https://*.udemy.com/*", "https://*.udemycdn.com/*", "https://*.youtube.com/*"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "commands": {
+    "toggle-page-translation": {
+      "suggested_key": { "default": "Alt+Q" },
+      "description": "開關目前分頁的網頁翻譯"
+    }
+  },
+  "action": {
+    "default_title": "雙語課堂 · Udemy 和 YouTube",
+    "default_popup": "popup/popup.html",
+    "default_icon": {"16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png"}
+  },
+  "icons": {"16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png"},
+  "content_scripts": [
+    {
+      "matches": ["https://*.udemy.com/*"],
+      "js": ["shared.js", "content/page-translation.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://*.udemy.com/*"],
+      "js": ["content/helpers.js", "content/timeline.js", "content/content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.youtube.com/*"],
+      "js": ["content/youtube-capture.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://*.youtube.com/*"],
+      "js": ["shared.js", "content/page-translation.js", "content/helpers.js", "content/timeline.js", "content/youtube-timeline.js", "content/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
+}

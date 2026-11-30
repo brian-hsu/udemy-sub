@@ -1,0 +1,14 @@
+node_modules/
+dist/
+artifacts/
+.codex/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+chatgpt.json
+*.crx
+__pycache__/
+*.log
+.DS_Store

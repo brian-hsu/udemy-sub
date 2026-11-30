@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>雙語課堂 · Udemy 和 YouTube</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header class="app-header">
+        <div class="brand-mark" aria-hidden="true"><span>A</span><span>文</span></div>
+        <div class="brand-copy"><h1>雙語課堂</h1></div>
+      </header>
+
+      <div class="page-translation">
+        <section aria-labelledby="page-translation-title">
+          <div class="enable-section">
+            <h2 id="page-translation-title">翻譯網頁 <kbd id="pageTranslationShortcut">Alt+Q</kbd></h2>
+            <label class="switch"><input id="pageTranslation" type="checkbox" role="switch" aria-labelledby="page-translation-title" aria-describedby="pageTranslationStatus" disabled><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <p id="pageTranslationStatus" class="status" role="status"></p>
+          <button id="configurePageShortcut" type="button" hidden>設定翻譯快捷鍵</button>
+        </section>
+        <section aria-labelledby="hover-translation-title">
+          <div class="enable-section">
+            <h2 id="hover-translation-title">Ctrl 懸停翻譯</h2>
+            <label class="switch"><input id="hoverTranslation" type="checkbox" role="switch" aria-labelledby="hover-translation-title" aria-describedby="hoverTranslationStatus" disabled><span class="switch-track" aria-hidden="true"></span></label>
+          </div>
+          <p id="hoverTranslationStatus" class="status" role="status"></p>
+        </section>
+      </div>
+
+      <div class="control-row site-row">
+        <label for="site">網站設定</label>
+        <select id="site" disabled><option value="udemy">Udemy</option><option value="youtube">YouTube</option></select>
+      </div>
+      <section class="enable-section" aria-labelledby="enable-title">
+        <h2 id="enable-title">Udemy 雙語字幕</h2>
+        <label class="switch"><input id="enabled" type="checkbox" role="switch" aria-labelledby="enable-title" disabled><span class="switch-track" aria-hidden="true"></span></label>
+      </section>
+
+      <div id="status" class="status" data-kind="waiting" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span><span id="statusText">正在確認播放器狀態…</span>
+      </div>
+
+      <section class="preview-section" aria-labelledby="preview-title">
+        <div class="section-heading"><h2 id="preview-title">字幕樣式</h2><span>即時預覽</span></div>
+        <div class="preview-stage">
+          <div class="preview-kicker"><span class="preview-play" aria-hidden="true">▶</span> YOUR NEXT CHAPTER</div>
+          <div class="preview-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="preview-caption" id="previewCaption">
+            <p id="previewEnglish" lang="en">This is an example subtitle</p>
+            <p id="previewChinese">這是範例字幕文字</p>
+          </div>
+          <div class="preview-progress" aria-hidden="true"><span></span></div>
+        </div>
+      </section>
+
+      <fieldset id="settingsControls" disabled>
+        <legend class="sr-only">字幕顯示設定</legend>
+        <div class="control-row mode-row"><label for="translationProvider">翻譯來源</label><select id="translationProvider"><option value="google">Google 翻譯（GTX）</option><option value="googledict">Google 翻譯（Chrome 字典介面）</option><option value="mymemory">MyMemory（每日免費額度）</option><option value="microsoft">Microsoft 翻譯（Edge）</option><option value="chromelocal">Chrome 本機翻譯</option><option value="chatgpt">ChatGPT 訂閱翻譯</option></select></div>
+        <section id="chatgptPanel" class="chatgpt-panel" aria-label="ChatGPT 訂閱翻譯" hidden>
+          <p id="chatgptStatus" role="status"></p>
+          <div id="chatgptModels" class="control-row mode-row chatgpt-models" hidden><label for="chatgptModel">翻譯模型</label><select id="chatgptModel"></select></div>
+          <div class="chatgpt-actions">
+            <button id="chatgptSignIn" type="button">Continue with ChatGPT</button>
+            <button id="chatgptOtherAccount" type="button" hidden>更換帳號</button>
+            <button id="chatgptSignOut" type="button" hidden>登出</button>
+            <button id="chatgptResume" type="button" hidden>恢復翻譯</button>
+            <a id="chatgptUsage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer" hidden>管理用量</a>
+          </div>
+        </section>
+        <div id="localModel" class="control-row model-row" hidden>
+          <p id="localModelStatus" role="status"></p>
+          <button id="downloadLocalModel" type="button" hidden>下載模型</button>
+        </div>
+        <div class="control-row mode-row"><label for="displayMode">顯示語言</label><select id="displayMode"><option value="dual">英文 ＋ 繁體中文</option><option value="translated">僅繁體中文</option></select></div>
+        <div class="slider-control"><div class="control-row"><label for="fontSize">譯文字體大小</label><output id="fontSizeValue" for="fontSize">24 px</output></div><input id="fontSize" type="range" min="14" max="40" step="1" value="24"><div class="range-labels" aria-hidden="true"><span>小</span><span>大</span></div></div>
+        <div class="slider-control"><div class="control-row"><label for="bottomOffset">字幕位置</label><output id="bottomOffsetValue" for="bottomOffset">距底部 14%</output></div><input id="bottomOffset" type="range" min="5" max="45" step="1" value="14"><div class="range-labels" aria-hidden="true"><span>靠近底部</span><span>向上移動</span></div></div>
+        <details class="advanced"><summary>外觀設定<span aria-hidden="true">＋</span></summary>
+          <div class="slider-control"><div class="control-row"><label for="originalFontSize">原文字體大小</label><output id="originalFontSizeValue" for="originalFontSize"></output></div><input id="originalFontSize" type="range" min="14" max="40" step="1"></div>
+          <div class="color-controls">
+            <label for="originalColor">原文字體顏色<input id="originalColor" type="color" value="#ffffff"></label>
+            <label for="translatedColor">譯文字體顏色<input id="translatedColor" type="color" value="#ffe566"></label>
+            <label for="backgroundColor">背景顏色<input id="backgroundColor" type="color" value="#000000"></label>
+          </div>
+          <div class="slider-control"><div class="control-row"><label for="backgroundOpacity">背景不透明度</label><output id="backgroundOpacityValue" for="backgroundOpacity">50%</output></div><input id="backgroundOpacity" type="range" min="0" max="100" step="1" value="50"></div>
+          <div class="slider-control"><div class="control-row"><label for="lineHeight">行高</label><output id="lineHeightValue" for="lineHeight"></output></div><input id="lineHeight" type="range" min="1" max="2" step="0.1"></div>
+          <div class="slider-control"><div class="control-row"><label for="paddingVertical">上下內邊距</label><output id="paddingVerticalValue" for="paddingVertical"></output></div><input id="paddingVertical" type="range" min="0" max="30" step="1"></div>
+          <div class="slider-control"><div class="control-row"><label for="paddingHorizontal">左右內邊距</label><output id="paddingHorizontalValue" for="paddingHorizontal"></output></div><input id="paddingHorizontal" type="range" min="0" max="40" step="1"></div>
+          <div class="control-row shadow-control"><label for="textShadow">文字陰影</label><input id="textShadow" type="checkbox" checked></div>
+          <button id="resetAppearance" type="button">還原圖片樣式</button>
+        </details>
+      </fieldset>
+
+      <aside class="help"><span class="help-icon" aria-hidden="true">CC</span><p id="siteHelp">在 Udemy 播放器的 CC 選單選擇英文字幕。</p></aside>
+
+      <footer>
+        <div class="cache-row"><span>網站翻譯快取 <strong id="cacheCount">—</strong> 句</span><button id="clearCache" type="button" disabled>清除快取</button></div>
+        <p class="privacy">ChatGPT 翻譯使用已授權的訂閱用量。<br>Chrome 本機字幕翻譯在裝置上執行。要翻譯的網頁段落會送往 Google 翻譯。</p>
+        <p id="saveStatus" class="save-status" role="status" aria-live="polite">設定會自動儲存在這台裝置</p>
+      </footer>
+    </main>
+    <dialog id="chatgptWelcome" aria-labelledby="chatgptWelcomeTitle">
+      <h2 id="chatgptWelcomeTitle">正在使用你的 ChatGPT 訂閱</h2>
+      <p>選擇 ChatGPT 翻譯時，符合資格的請求會使用你授權的訂閱用量。你可以在 ChatGPT 設定查看用量。</p>
+      <form method="dialog"><button type="submit">知道了</button></form>
+    </dialog>
+    <script src="../shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
