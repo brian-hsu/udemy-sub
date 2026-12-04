@@ -209,6 +209,50 @@ try {
   assert.equal(await tooltip.count(), 0);
   console.log('PASS Ctrl translates hovered text below the pointer, ignores opted-out text and discards stale results');
 
+  await page.locator('main').evaluate(main => {
+    main.innerHTML = `<article><h3 id="firstCourse"><a href="/course/first/">Building reliable agents</a></h3></article>
+      <article><h3 id="secondCourse"><a href="/course/second/">Designing useful workflows</a></h3></article>`;
+    const toolbar = document.createElement('div');
+    toolbar.className = 'uct-toolbar';
+    toolbar.innerHTML = '<button>Open course comparison</button>';
+    main.append(toolbar);
+    window.addCourseInfo = id => {
+      const heading = document.getElementById(id);
+      const info = document.createElement('div');
+      info.className = 'uct-card-info';
+      info.innerHTML = '<span>距今 17 天</span><span class="uct-badge">sub:auto</span><button>Compare course</button>';
+      // udemy-tool keeps its info row immediately after the course heading.
+      const placeInfo = () => {
+        if (info.previousElementSibling !== heading) heading.after(info);
+      };
+      new MutationObserver(placeInfo).observe(heading.parentElement, { childList: true });
+      placeInfo();
+    };
+    window.addCourseInfo('firstCourse');
+  });
+  const beforeCards = (await requests()).length;
+  await page.keyboard.press('Alt+q');
+  const firstCourseTranslation = page.locator(`#firstCourse + .uct-card-info + ${marker}`);
+  const secondCourseTranslation = await page.locator(`#secondCourse + ${marker}`).elementHandle();
+  await firstCourseTranslation.waitFor({ timeout: 2000 });
+  const firstCourseOutput = await firstCourseTranslation.elementHandle();
+  await page.evaluate(() => window.addCourseInfo('secondCourse'));
+  await page.locator('#firstCourse + .uct-card-info .uct-badge').evaluate(badge => { badge.textContent = 'sub:cc'; });
+  await new Promise(resolve => setTimeout(resolve, 450));
+  for (const [current, original, expected] of [
+    [firstCourseTranslation, firstCourseOutput, '譯文：Building reliable agents'],
+    [page.locator(`#secondCourse + .uct-card-info + ${marker}`), secondCourseTranslation, '譯文：Designing useful workflows'],
+  ]) {
+    assert.equal(await current.evaluate((output, original) => output === original, original), true);
+    assert.equal(await current.textContent(), expected);
+  }
+  assert.equal(await translations.count(), 2);
+  assert.deepEqual((await requests()).slice(beforeCards), ['Building reliable agents', 'Designing useful workflows']);
+  await page.keyboard.press('Alt+q');
+  assert.equal(await translations.count(), 0);
+  assert.equal(await page.locator('.uct-card-info button').count(), 2);
+  console.log('PASS course title translations stay after udemy-tool rows without translating or moving the controls');
+
   const popup = await context.newPage();
   await page.bringToFront();
   await popup.goto(`chrome-extension://${new URL(worker.url()).hostname}/popup/popup.html`);

@@ -30,8 +30,9 @@
   const blocks = `${prose}, ${containers}, ul, ol, dl, table`;
   const candidates = `${prose}, ${labels}, ${containers}`;
   const editable = 'textarea, [contenteditable]:not([contenteditable="false"])';
+  const courseInfo = ".uct-card-info";
   const ignored = `${outputSelector}, pre, code, script, style, video, audio, iframe,
-    #udemy-dual-subtitles, [data-purpose="captions-display"], .caption-window`;
+    #udemy-dual-subtitles, [data-purpose="captions-display"], .caption-window, ${courseInfo}, .uct-toolbar`;
   const excluded = `${ignored}, [hidden], [aria-hidden="true"], [translate="no"], .notranslate`;
   // Shared traditional forms such as 「里」 and 「台」 do not indicate simplified Chinese.
   const simplifiedHan = /[这们说国学车门见东书时会发开关对过还从让给话听读写体简译欢网页浏览显应义为与个么样实经类术问间长当边种处头现点连图电总来请谢认识资讯观确难画爱帮语汉习广马动务报乐风优标验软细节设计复杂测试传觉该详毕吗买卖备单宝统联运]/u;
@@ -94,6 +95,12 @@
     return [...element.children].find(child => child.matches("span") && child.innerText.trim()) || element;
   }
 
+  function translationAnchor(element) {
+    // udemy-tool keeps its course info row directly after the heading.
+    const next = element.nextElementSibling;
+    return next?.matches(courseInfo) ? next : element;
+  }
+
   function insertTranslation(element, target, text) {
     const after = !target;
     const output = document.createElement(after ? "p" : "span");
@@ -102,7 +109,7 @@
     output.setAttribute(outputAttribute, "");
     for (const [property, value] of translationStyle) output.style.setProperty(property, value, "important");
     output.textContent = text;
-    if (after) element.after(output);
+    if (after) translationAnchor(element).after(output);
     else target.append(output);
     return output;
   }
@@ -302,7 +309,7 @@
       if (!needsTranslation(text, element)) continue;
       seen.add(element);
       const output = previous?.output;
-      if (previous?.text === text && (!output || element.contains(output) || output === element.nextElementSibling)) continue;
+      if (previous?.text === text && (!output || element.contains(output) || output === translationAnchor(element).nextElementSibling)) continue;
       previous?.output?.remove();
       run.entries.set(element, { text, parts: [...chunks(text)], next: 0, translated: [], changed: false,
         done: false, failed: false, output: null });
