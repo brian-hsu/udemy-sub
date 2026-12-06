@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  color: #233b30;
+  background: #f6f5f0;
+  font: 16px/1.6 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 42rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) 1rem; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.6rem, 5vw, 2.25rem); }
+h2 { font-size: 1.1rem; }
+p { margin-top: .5rem; }
+a { color: #194d39; }
+.eyebrow { font-size: .875rem; font-weight: 650; color: #52685b; }
+section {
+  margin-top: 1rem;
+  padding: 1.125rem 1.25rem;
+  border: 1px solid #dce2d7;
+  border-radius: .75rem;
+  background: #fffefa;
+}
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .875rem; }
+button, .button {
+  display: inline-block;
+  padding: .45rem .8rem;
+  border: 1px solid #194d39;
+  border-radius: .375rem;
+  background: #194d39;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.secondary { background: #fffefa; color: #194d39; }
+button:disabled { opacity: .65; cursor: default; }
+:focus-visible { outline: 3px solid #6a915b; outline-offset: 3px; }
+progress { width: 100%; margin-top: 1rem; accent-color: #194d39; }
+#status { overflow-wrap: anywhere; }
+#status:empty { margin: 0; }
+#status[data-kind="warning"] { color: #87501b; }
+#status[data-kind="error"] { color: #982f23; }
+.field { display: grid; gap: .25rem; margin-top: .875rem; font-weight: 600; }
+select, input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .45rem .6rem;
+  border: 1px solid #b7c4b3;
+  border-radius: .375rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+select:disabled { opacity: .65; }
+.note { font-size: .875rem; color: #52685b; }
+.advanced { margin-top: 1rem; border-top: 1px solid #dce2d7; padding-top: .75rem; }
+.advanced summary { cursor: pointer; font-weight: 600; }
+code { overflow-wrap: anywhere; font-size: .875rem; background: #eef1ea; padding: .1rem .3rem; border-radius: .25rem; }
+#notebookStatus, #clientIdStatus { overflow-wrap: anywhere; }
+#notebookStatus:empty, #clientIdStatus:empty { margin: 0; }
+#notebookStatus[data-kind="warning"] { color: #87501b; }
+#notebookStatus[data-kind="error"], #clientIdStatus[data-kind="error"] { color: #982f23; }

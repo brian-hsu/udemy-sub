@@ -76,6 +76,19 @@
     }
   }
 
+  function udemyCourseFromUrl(value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+      const { domain } = SITES.udemy;
+      if (url.hostname !== domain && !url.hostname.endsWith(`.${domain}`)) return null;
+      const slug = /^\/course\/([a-z0-9][a-z0-9-]{0,199})(?:\/|$)/i.exec(url.pathname)?.[1];
+      return slug ? { slug, origin: url.origin, url: `${url.origin}/course/${slug}/` } : null;
+    } catch {
+      return null;
+    }
+  }
+
   function normalizeSiteSettings(site, value) {
     const settings = normalizeSettings(value);
     if (site === "youtube" && typeof value?.enabled !== "boolean") settings.enabled = false;
@@ -116,7 +129,7 @@
 
   root.UdemyDual = Object.freeze({ SITES, TRANSLATION_PROVIDERS, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR,
     LOCAL_MODEL_REVISION, CHATGPT_PROVIDER, CHATGPT_REVISION, DEFAULT_SETTINGS, siteFromUrl, normalizeSettings,
-    normalizeSiteSettings, normalizeCaption, applySubtitleStyle, subtitleBackground, isWebPageUrl,
+    normalizeSiteSettings, normalizeCaption, applySubtitleStyle, subtitleBackground, isWebPageUrl, udemyCourseFromUrl,
     PAGE_TRANSLATION_COMMAND, PAGE_TRANSLATION_MAX_TEXT, PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY,
     pageTranslationQuerySize, HOVER_TRANSLATION_SETTING });
 })(globalThis);

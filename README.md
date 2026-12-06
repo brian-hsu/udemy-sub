@@ -6,6 +6,7 @@
 
 - **繁體中文字幕**。支援 Udemy、YouTube 和 YouTube Shorts，可顯示英文與繁中雙字幕，或只顯示繁中。可分別調整兩個網站的翻譯來源、字級、顏色和字幕位置。
 - **提前翻譯字幕**。取得英文字幕時間軸時，會依播放位置準備後續字幕。播放器只提供畫面字幕時，會逐句翻譯。
+- **匯出 Udemy 課程字幕**（1.0.0 起）。將整門課可取得的英文字幕合併為 TXT，或連結 Google 帳戶後一鍵上傳至 Gemini Notebook。
 - **繁體中文網頁翻譯**。按 **Alt+Q** 開關整頁翻譯，或按住 **Ctrl**，把滑鼠移到想翻譯的文字上。
 - **可選擇本機字幕翻譯**。支援的桌面版 Chrome 下載英翻繁中模型後，可在裝置上翻譯字幕。
 
@@ -13,12 +14,21 @@
 
 ## 安裝
 
-需要桌面版 Chrome 111 以上。尚未上架 Chrome 線上應用程式商店，請依下列步驟手動安裝。
+尚未上架 Chrome 線上應用程式商店，請依下列步驟手動安裝。各功能的需求如下：
+
+| 功能 | 需求 |
+| --- | --- |
+| 字幕翻譯、網頁翻譯 | 桌面版 Chrome 111 以上 |
+| Chrome 本機翻譯 | 支援 [Translator API](https://developer.chrome.com/docs/ai/translator-api) 的桌面版 Chrome |
+| 課程字幕匯出 | 可觀看該課程的 Udemy 帳戶；一鍵上傳另需個人 Google 帳戶 |
+| ChatGPT 訂閱翻譯 | Linux 或 macOS、Node.js 22 以上、符合資格的 ChatGPT 訂閱 |
 
 1. 到 [GitHub Releases](https://github.com/brian-hsu/udemy-sub/releases) 下載 `udemy-dual-subtitles-<版本>.zip`（不是 `Source code`）並解壓縮。若要從原始碼安裝，請下載或複製這個儲存庫。
 2. 開啟 `chrome://extensions`，啟用「開發人員模式」，按「載入未封裝項目」。
 3. 選擇直接包含 `manifest.json` 的資料夾。從原始碼安裝時，選擇 `extension` 資料夾。
 4. 在 Chrome 工具列的拼圖選單釘選「雙語課堂」。重新整理已開啟的影片或網頁。
+
+**從 0.10.1 或更早版本升級**：1.0.0 起擴充功能 ID 固定為 `nechhkffmicnoombhcghblgfebbpjpdp`，Chrome 會把新版視為另一個擴充功能。請先在 `chrome://extensions` 移除舊版再載入新版，並重新設定字幕偏好。使用 ChatGPT 訂閱翻譯時，要重新執行本機助手安裝程式。
 
 Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說明](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 
@@ -31,6 +41,12 @@ Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說�
 **整頁翻譯**。在一般 HTTP 或 HTTPS 網頁按 **Alt+Q**，或在工具列面板開啟「翻譯網頁」。譯文會顯示在原文下方，優先處理目前畫面。再按一次或關閉開關即可收起譯文。快捷鍵可在 `chrome://extensions/shortcuts` 修改。
 
 **Ctrl 懸停翻譯**。按住 **Ctrl** 並把游標移到文字上，放開 **Ctrl** 即可收起譯文。Udemy、YouTube 可直接使用，其他網頁先在該分頁開啟一次擴充功能面板。面板有獨立的懸停翻譯開關。
+
+### 匯出 Udemy 課程字幕至 Gemini Notebook（1.0.0 起）
+
+在 Udemy 開啟課程的影片單元，按工具列的「雙語課堂」，在「課程字幕匯出」按「匯出／上傳」，並保持原來的課程分頁開啟。匯出頁可「下載 TXT」，或連結個人 Google 帳戶後「一鍵上傳至 Gemini Notebook」，預設每個影片單元建立一個來源。匯出的是英文原文，不含譯文或影片。
+
+一鍵上傳使用公開預覽的 Gemini Notebook API，不支援 Google Workspace 帳戶，並有上傳速率與來源數量限制。上傳方式、限制、權杖保存與錯誤處理見[課程字幕匯出說明](docs/course-export.md)。
 
 ## 選擇字幕翻譯來源
 
@@ -53,7 +69,13 @@ Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說�
 node extension/native/install.mjs
 ```
 
-從 ZIP 安裝時，在含有 `manifest.json` 的目錄執行 `node native/install.mjs`。若 Chrome 顯示的擴充功能 ID 與安裝程式不同，請把 `chrome://extensions` 顯示的 32 字元 ID 加在指令尾端。
+從 ZIP 安裝時，在含有 `manifest.json` 的目錄執行 `node native/install.mjs`。安裝程式會記錄擴充功能資料夾的位置，之後若搬移或刪除這個資料夾，要在新位置重新執行。
+
+安裝程式預設登錄到 Google Chrome 的設定目錄。若使用 Chromium 等設定目錄不同的瀏覽器，請在指令尾端加上擴充功能 ID 與該瀏覽器的設定目錄，例如 Linux 的 Chromium：
+
+```bash
+node extension/native/install.mjs nechhkffmicnoombhcghblgfebbpjpdp ~/.config/chromium
+```
 
 重新載入擴充功能並重新整理影片頁，選擇「ChatGPT 訂閱翻譯」，按 **Continue with ChatGPT**，允許本機助手通訊並在 ChatGPT 完成授權。面板會顯示模型和用量狀態。用量達上限時，新請求會暫停，額度恢復後可按「恢復翻譯」。這是選用的預覽功能，只適用於符合資格且已授權的 ChatGPT 帳號；不影響其他翻譯來源。[OpenAI 官方說明](https://developers.openai.com/siwc/token-sharing-open-source) · [ChatGPT 用量設定](https://chatgpt.com/settings/usage)
 
@@ -65,7 +87,8 @@ node extension/native/install.mjs
 | 顯示「逐句翻譯中」 | 這個播放器目前沒有可用的英文字幕時間軸。可重新選擇英文 CC，讓播放器載入字幕軌。 |
 | 翻譯暫時受限 | 等候服務解除限流，或在面板手動切換翻譯來源。 |
 | 全螢幕沒有雙字幕 | 使用播放器的全螢幕按鈕。原生子母畫面、直接將影片元素切成全螢幕的模式不支援覆蓋層。 |
-| 原先選了「Google 翻譯 2」 | 更新後會使用預設的 Google 翻譯（GTX），也可以在面板重新選擇使用的來源。 |
+| 升級後設定恢復成預設，或出現兩組字幕 | 1.0.0 起擴充功能 ID 改變，Chrome 視為新的擴充功能。在 `chrome://extensions` 移除舊版並重新設定；ChatGPT 本機助手要重新執行安裝程式。 |
+| 課程字幕匯出或上傳失敗 | 對照畫面訊息，見[課程字幕匯出的疑難排解](docs/course-export.md#疑難排解)。 |
 
 擴充功能使用播放器提供的英文字幕，包括英文自動字幕。首次播放、快轉或切換影片時，還未準備的字幕要等翻譯回應。譯文品質也會受原文字幕影響。
 

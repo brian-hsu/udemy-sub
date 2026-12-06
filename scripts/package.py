@@ -10,6 +10,7 @@ output = root / "dist" / f"udemy-dual-subtitles-{version}.zip"
 runtime_types = {
     "background": {".js"},
     "content": {".js"},
+    "export": {".css", ".html", ".js"},
     "icons": {".png"},
     "native": {".mjs"},
     "popup": {".css", ".html", ".js"},

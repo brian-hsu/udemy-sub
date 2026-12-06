@@ -23,6 +23,7 @@ node scripts/browser-test.mjs
 node scripts/page-translation-test.mjs
 node scripts/prefetch-test.mjs
 node scripts/chatgpt-browser-test.mjs
+node scripts/course-export-browser-test.mjs
 ```
 
 這些測試使用隔離的瀏覽器設定檔、模擬字幕與翻譯回應。可用 `CHROMIUM_PATH` 指定 Chromium 執行檔。預譯測試的量測值與設定面板截圖會存到 `artifacts/`。
@@ -34,6 +35,7 @@ node scripts/chatgpt-browser-test.mjs
 | `extension/background/` | 瀏覽器訊息、字幕來源驗證、翻譯佇列、快取 |
 | `extension/content/` | 字幕讀取、時間軸、頁面翻譯、畫面上的字幕與譯文 |
 | `extension/popup/` | 繁體中文設定面板 |
+| `extension/export/` | Udemy 課程字幕匯出與 Gemini Notebook API 上傳 |
 | `extension/native/` | 選用的 ChatGPT 本機助手及安裝程式 |
 | `demo/`、`tests/`、`scripts/` | 本機示意、測試、打包 |
 

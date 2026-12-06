@@ -19,10 +19,15 @@ function failure(code, error) {
 export async function fetchCaptions(url, {
   fetchImpl = (...args) => globalThis.fetch(...args),
   timeoutMs = 10000,
+  signal,
 } = {}) {
   if (!isAllowedCaptionUrl(url)) return failure("INVALID_CAPTION_URL", "無法讀取這個字幕來源。");
+  const aborted = () => failure("CAPTION_ABORTED", "已取消讀取字幕。");
+  if (signal?.aborted) return aborted();
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  signal?.addEventListener("abort", abort, { once: true });
+  const timeout = setTimeout(abort, timeoutMs);
   let reader;
   const cancelReader = () => { void reader?.cancel().catch(() => {}); };
   controller.signal.addEventListener("abort", cancelReader, { once: true });
@@ -48,6 +53,7 @@ export async function fetchCaptions(url, {
     }
     if (!response.body?.getReader) return failure("EMPTY_CAPTION", "字幕來源沒有可讀取的內容。");
     reader = response.body.getReader();
+    if (controller.signal.aborted) cancelReader();
     const chunks = [];
     let length = 0;
     while (true) {
@@ -60,6 +66,7 @@ export async function fetchCaptions(url, {
       }
       chunks.push(value);
     }
+    if (signal?.aborted) return aborted();
     if (controller.signal.aborted) return failure("CAPTION_TIMEOUT", "字幕預讀逾時，已保留即時翻譯模式。");
     const bytes = new Uint8Array(length);
     let offset = 0;
@@ -78,11 +85,13 @@ export async function fetchCaptions(url, {
     }
     return { ok: true, vtt };
   } catch {
+    if (signal?.aborted) return aborted();
     return controller.signal.aborted
       ? failure("CAPTION_TIMEOUT", "字幕預讀逾時，已保留即時翻譯模式。")
       : failure("CAPTION_NETWORK_ERROR", "字幕暫時無法預讀，已保留即時翻譯模式。");
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener("abort", abort);
     controller.signal.removeEventListener("abort", cancelReader);
     controller.abort();
     reader?.releaseLock();

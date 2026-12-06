@@ -12,7 +12,10 @@ if (Number(process.versions.node.split(".")[0]) < 22) throw new Error("需要 No
 if (!["linux", "darwin"].includes(process.platform)) throw new Error("目前提供 Linux 與 macOS 的安裝程式。");
 const [id, customChromeDirectory, customDataDirectory] = process.argv.slice(2);
 const unpacked = await realpath(join(nativeRoot, ".."));
-const extensionId = id || createHash("sha256").update(unpacked).digest("hex").slice(0, 32)
+// A manifest "key" pins the ID; otherwise Chrome derives an unpacked extension's ID from its folder path.
+const manifestKey = JSON.parse(await readFile(join(unpacked, "manifest.json"), "utf8")).key;
+const idSource = typeof manifestKey === "string" && manifestKey ? Buffer.from(manifestKey, "base64") : unpacked;
+const extensionId = id || createHash("sha256").update(idSource).digest("hex").slice(0, 32)
   .replace(/[0-9a-f]/g, char => String.fromCharCode(97 + parseInt(char, 16)));
 if (!/^[a-p]{32}$/.test(extensionId)) throw new Error("請輸入 chrome://extensions 上的 32 字元擴充功能 ID。");
 const appDirectory = process.platform === "darwin"

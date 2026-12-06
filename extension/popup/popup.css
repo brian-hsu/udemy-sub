@@ -403,6 +403,47 @@ input[type=range]::-moz-range-thumb {
 .advanced .slider-control {
   margin-bottom:7px;
 }
+.course-export {
+  margin-top:10px;
+  padding:10px;
+  border:1px solid #c4cec7;
+  border-radius:8px;
+  background:#fffefa;
+}
+.course-export-row {
+  display:flex;
+  gap:10px;
+  align-items:center;
+  justify-content:space-between;
+}
+.course-export h2 {
+  font-size:14px;
+  font-weight:650;
+  letter-spacing:.15px;
+}
+.course-export p {
+  margin:3px 0 0;
+  font-size:11px;
+  color:#52685b;
+}
+.course-export button {
+  flex-shrink:0;
+  padding:6px 10px;
+  border:1px solid #194d39;
+  border-radius:6px;
+  background:#194d39;
+  color:#fff;
+  font-size:12px;
+  font-weight:600;
+}
+.course-export button:disabled {
+  border-color:#c4cec7;
+  background:#eaece2;
+  color:#76816f;
+}
+#openCourseExportError {
+  color:#982f23;
+}
 .help {
   display:flex;
   gap:9px;

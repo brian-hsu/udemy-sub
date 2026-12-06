@@ -44,6 +44,17 @@
         <span class="status-dot" aria-hidden="true"></span><span id="statusText">正在確認播放器狀態…</span>
       </div>
 
+      <section id="courseExport" class="course-export" aria-labelledby="course-export-title" hidden>
+        <div class="course-export-row">
+          <div>
+            <h2 id="course-export-title">課程字幕匯出</h2>
+            <p id="courseExportHint">整門課英文字幕存成 TXT，或一鍵上傳至 Gemini Notebook。</p>
+          </div>
+          <button id="openCourseExport" type="button">匯出／上傳</button>
+        </div>
+        <p id="openCourseExportError" role="status" hidden></p>
+      </section>
+
       <section class="preview-section" aria-labelledby="preview-title">
         <div class="section-heading"><h2 id="preview-title">字幕樣式</h2><span>即時預覽</span></div>
         <div class="preview-stage">

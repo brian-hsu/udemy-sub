@@ -78,3 +78,17 @@ test("caption body streaming timeout cancels a response that never finishes", as
   assert.equal(result.code, "CAPTION_TIMEOUT");
   assert(cancelled);
 });
+
+test("caller can cancel a caption download without reporting a timeout", async () => {
+  const controller = new AbortController();
+  let started;
+  const reading = new Promise(resolve => { started = resolve; });
+  const pending = fetchCaptions(URL, { signal: controller.signal, fetchImpl: (_, { signal }) => new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    started();
+  }) });
+  await reading;
+  controller.abort();
+  assert.equal((await pending).code, "CAPTION_ABORTED");
+  assert.equal((await fetchCaptions(URL, { signal: controller.signal, fetchImpl: () => assert.fail("must not fetch after cancellation") })).code, "CAPTION_ABORTED");
+});

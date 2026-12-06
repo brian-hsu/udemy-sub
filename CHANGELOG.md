@@ -3,6 +3,10 @@
 ## 1.0.0
 
 - YouTube 播放器在 CC 旁新增字幕位置切換鈕。下方字幕置中顯示，以分隔線與影片標題區隔；重新整理會保留選擇。
+- 新增 Udemy 整門課的英文字幕 TXT 匯出，可從匯出頁開啟 Gemini Notebook 手動匯入。
+- 新增一鍵上傳課程字幕至 Gemini Notebook：透過 Gemini Notebook API 建立或選擇筆記本，預設每個影片單元一個來源，也可依章節或整門課上傳；自動依每分鐘上傳上限分批，並在超過免費方案來源上限前提醒。連結 Google 帳戶時會顯示帳戶選擇畫面。可在進階設定使用自己的 OAuth Client ID。
+- manifest 加入 `key` 固定擴充功能 ID（`nechhkffmicnoombhcghblgfebbpjpdp`），讓 OAuth 重新導向網址保持不變。從舊版未封裝安裝升級時，Chrome 會視為新的擴充功能，需要重新設定；ChatGPT 本機助手需重新執行安裝程式。
+- README 補上各功能需求、舊版升級步驟、本機助手須保留擴充功能資料夾，以及在 Chromium 等瀏覽器登錄本機助手的方式。課程字幕匯出的上傳方式、限制與疑難排解移至 `docs/course-export.md`。
 
 ## 0.10.1
 

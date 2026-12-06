@@ -3,7 +3,7 @@
 (() => {
   const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR, LOCAL_MODEL_REVISION,
     CHATGPT_PROVIDER, PAGE_TRANSLATION_COMMAND, HOVER_TRANSLATION_SETTING, normalizeSiteSettings,
-    siteFromUrl, isWebPageUrl } = globalThis.UdemyDual;
+    siteFromUrl, isWebPageUrl, udemyCourseFromUrl } = globalThis.UdemyDual;
   const hasExtension = Boolean(globalThis.chrome?.runtime?.id && chrome.storage?.local);
   const byId = (id) => document.getElementById(id);
   const controls = ["translationProvider", "enabled", "fontSize", "bottomOffset", "backgroundOpacity", "displayMode", "originalFontSize", "originalColor", "translatedColor", "backgroundColor", "lineHeight", "paddingVertical", "paddingHorizontal", "textShadow"];
@@ -402,6 +402,25 @@
         }
         activeSite = siteFromUrl(tab?.url);
         if (Number.isInteger(tab?.id) && isWebPageUrl(tab.url)) pageTranslationTab = tab.id;
+        const course = udemyCourseFromUrl(tab?.url);
+        if (activeSite === "udemy") byId("courseExport").hidden = false;
+        if (!course || !Number.isInteger(tab.id)) {
+          byId("openCourseExport").disabled = true;
+          byId("courseExportHint").textContent = "開啟一門課程的影片頁後即可使用。";
+        } else {
+          byId("openCourseExport").addEventListener("click", async () => {
+            const url = new URL(chrome.runtime.getURL("export/export.html"));
+            url.search = new URLSearchParams({ tab: String(tab.id), course: course.url }).toString();
+            const button = byId("openCourseExport");
+            button.disabled = true;
+            try { await chrome.tabs.create({ url: url.href }); }
+            catch {
+              const error = byId("openCourseExportError");
+              error.textContent = "無法開啟字幕匯出頁，請稍後重試。";
+              error.hidden = false;
+            } finally { button.disabled = false; }
+          });
+        }
         selectedSite = activeSite || selectedSite;
         settings = profiles[selectedSite];
         chatgptWelcomeSeen = stored[WELCOME_KEY] === true;
