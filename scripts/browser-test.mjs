@@ -362,12 +362,12 @@ try {
     contentType: 'text/html',
     body: `<!doctype html><html lang="zh-Hant"><div id="movie_player" class="html5-video-player">
       <video width="640" height="360"></video>
-      <button class="ytp-subtitles-button" aria-pressed="true">CC</button>
+      <div class="ytp-chrome-controls"><button class="ytp-subtitles-button" aria-pressed="true">CC</button></div>
       <button id="fullscreen" onclick="this.parentElement.requestFullscreen()">Fullscreen</button>
       <div id="ytp-caption-window-container"><div class="caption-window" lang="en">
         <span class="ytp-caption-segment">YouTube English</span>
         <span class="ytp-caption-segment">captions</span>
-      </div></div></div></html>`,
+      </div></div></div><ytd-watch-metadata><div id="title"><h1>Example video</h1></div></ytd-watch-metadata></html>`,
   }));
   const youtube = await context.newPage();
   await youtube.goto('https://www.youtube.com/watch?v=first');
@@ -412,9 +412,44 @@ try {
     document.querySelector('.ytp-subtitles-button').setAttribute('aria-pressed', 'true');
   });
   await youtubeTranslation.filter({ hasText: '字典介面：New YouTube video' }).waitFor({ state: 'visible' });
+  const placement = youtube.getByRole('button', { name: '下方顯示字幕' });
+  const besideCC = youtube.locator('.ytp-subtitles-button + button').and(placement);
+  await besideCC.waitFor();
+  assert.equal(await placement.getAttribute('aria-pressed'), 'false');
+  const below = youtube.locator('ytd-watch-metadata #title > #udemy-dual-subtitles');
+  await placement.click();
+  await below.locator('.subtitle-translation').filter({ hasText: '字典介面：New YouTube video' }).waitFor();
+  assert.equal(await below.locator('.subtitle-original').innerText(), 'New YouTube video');
+  assert.equal(await placement.getAttribute('aria-pressed'), 'true');
+  assert.equal(await youtube.locator('.ytp-caption-segment').evaluate(node => getComputedStyle(node).visibility), 'hidden');
+  assert.equal(await below.locator('.subtitle-original').evaluate(node => getComputedStyle(node).textAlign), 'center');
+  assert.equal(await below.locator('.subtitle-translation').evaluate(node => getComputedStyle(node).textAlign), 'center');
+  assert(await below.evaluate(node => {
+    const box = node.shadowRoot.querySelector('.subtitle-box');
+    const heading = node.parentElement.querySelector('h1');
+    return getComputedStyle(box).borderBottomWidth === '1px'
+      && heading.getBoundingClientRect().top - box.getBoundingClientRect().bottom >= 16;
+  }), 'The caption divider must leave at least 16px before the title');
+  await youtube.locator('ytd-watch-metadata #title').screenshot({ path: join(artifacts, 'youtube-subtitles-below.png') });
+  await youtube.locator('.ytp-caption-segment').evaluate(node => { node.textContent = 'Next caption below the player'; });
+  await below.locator('.subtitle-translation').filter({ hasText: '字典介面：Next caption below the player' }).waitFor();
+  assert.equal(await below.locator('.subtitle-original').innerText(), 'Next caption below the player');
+  await youtube.locator('#fullscreen').click();
+  await youtube.waitForFunction(() => document.fullscreenElement?.contains(document.querySelector('#udemy-dual-subtitles')));
+  await youtube.evaluate(() => document.exitFullscreen());
+  await below.locator('.subtitle-translation').filter({ hasText: '字典介面：Next caption below the player' }).waitFor();
+  await youtube.reload();
+  await below.locator('.subtitle-translation').filter({ hasText: '字典介面：YouTube English captions' }).waitFor();
+  assert.equal(await placement.getAttribute('aria-pressed'), 'true');
+  await placement.click();
+  await below.waitFor({ state: 'detached' });
+  await youtubeTranslation.filter({ hasText: '字典介面：YouTube English captions' }).waitFor();
+  assert.equal(await placement.getAttribute('aria-pressed'), 'false');
+  console.log('PASS YouTube subtitle placement toggles both lines, follows cues, falls back in fullscreen and survives reload');
   await popup.locator('#enabled').uncheck();
   await youtubeTranslation.waitFor({ state: 'hidden' });
-  assert.equal(await youtube.locator('.ytp-caption-segment').evaluate(node => getComputedStyle(node).visibility), 'visible');
+  assert.deepEqual(await youtube.locator('.ytp-caption-segment').evaluateAll(nodes =>
+    nodes.map(node => getComputedStyle(node).visibility)), ['visible', 'visible']);
   await waitText(translated, '繁中：A new lecture');
   await page.bringToFront();
   await popup.reload();

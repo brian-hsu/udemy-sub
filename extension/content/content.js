@@ -10,6 +10,7 @@
   if (!site) return;
   const { name, settingsKey, cacheRevisionKey } = SITES[site];
   const isYouTube = site === "youtube";
+  const YOUTUBE_SUBTITLES_BELOW_KEY = "youtubeSubtitlesBelow";
   const youtube = isYouTube ? globalThis.UdemyYouTube : null;
   const CUE_SELECTOR = isYouTube ? ".ytp-caption-segment"
     : '[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-text"], [class*="captions-display--captions-cue-"]';
@@ -32,6 +33,8 @@
   let disposed = false;
   let seeking = false;
   let initialized = false;
+  let youtubeSubtitlesBelow;
+  let youtubeTitle = null;
   let blockedDomText = "";
   let blockedDomUntil = 0;
   let settingsRevision = 0;
@@ -68,7 +71,9 @@
   style.textContent = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important; pointer-events: none !important; display: block !important; transform: translateY(-100%) !important; }
     :host([hidden]) { display: none !important; }
+    :host([data-below-player]) { position: static !important; transform: none !important; padding-bottom: 16px; }
     .subtitle-box { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 0 auto; padding: var(--subtitle-padding); border-radius: 0; background: var(--subtitle-background); text-align: center; color: #fff; font-family: system-ui, -apple-system, "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; line-height: var(--subtitle-line-height); text-shadow: var(--subtitle-shadow); overflow-wrap: anywhere; }
+    :host([data-below-player]) .subtitle-box { width: auto; padding: 4px 8px 8px; background: #0f0f0f; border-bottom: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, .35)); }
     .subtitle-original { font-size: var(--subtitle-original-size); color: var(--subtitle-original-color); white-space: pre-line; }
     .subtitle-translation { font-size: var(--subtitle-size); color: var(--subtitle-translated-color); font-weight: 400; white-space: pre-line; }
     .subtitle-note { margin-top: 3px; font-size: 12px; color: #b7c6df; }
@@ -86,6 +91,40 @@
   note.className = "subtitle-note";
   box.append(original, translation, note);
   shadow.append(style, box);
+  const placementButton = isYouTube ? document.createElement("button") : null;
+  if (placementButton) {
+    placementButton.type = "button";
+    placementButton.className = "ytp-button";
+    placementButton.setAttribute("aria-label", "下方顯示字幕");
+    placementButton.style.cssText = "width: 52px; min-width: 52px; padding: 0 4px; font-size: 12px; font-weight: 600;";
+    placementButton.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      try {
+        await chrome.storage.local.set({ [YOUTUBE_SUBTITLES_BELOW_KEY]: !youtubeSubtitlesBelow });
+      } catch {
+        placementButton.title = "無法儲存字幕位置，請重試。";
+      }
+    });
+  }
+
+  function syncYouTubePlacementControl() {
+    if (!placementButton) return;
+    youtubeTitle = settings.enabled && player && location.pathname === "/watch"
+      ? document.querySelector("ytd-watch-metadata #title") : null;
+    const cc = youtubeTitle && player.querySelector(".ytp-chrome-controls .ytp-subtitles-button");
+    if (!cc || youtubeSubtitlesBelow === undefined) placementButton.remove();
+    else if (cc.nextElementSibling !== placementButton) cc.after(placementButton);
+  }
+
+  function applyYouTubePlacement(value) {
+    youtubeSubtitlesBelow = value === true;
+    placementButton.setAttribute("aria-pressed", String(youtubeSubtitlesBelow));
+    placementButton.textContent = youtubeSubtitlesBelow ? "字幕↓" : "字幕↑";
+    placementButton.title = youtubeSubtitlesBelow ? "雙字幕移回播放器" : "雙字幕移至影片下方";
+    placementButton.style.color = youtubeSubtitlesBelow ? "#ffe566" : "";
+    syncYouTubePlacementControl();
+    positionOverlay();
+  }
 
   function restoreNative() {
     for (const [element, saved] of hiddenNative) {
@@ -160,6 +199,17 @@
       restoreNative();
       return;
     }
+    if (!fullscreen && youtubeSubtitlesBelow && youtubeTitle?.isConnected) {
+      if (host.parentElement !== youtubeTitle) youtubeTitle.prepend(host);
+      if (!host.hasAttribute("data-below-player")) {
+        host.style.removeProperty("width");
+        host.setAttribute("data-below-player", "");
+      }
+      host.hidden = false;
+      hideNative();
+      return;
+    }
+    host.removeAttribute("data-below-player");
     const parent = fullscreen || document.body;
     if (!parent) return;
     if (host.parentElement !== parent) parent.append(host);
@@ -657,6 +707,7 @@
     if (disposed || !initialized) return;
     if (lastUrl !== location.href) {
       lastUrl = location.href;
+      youtubeTitle = null;
       shortsRefresh = null;
       onMediaReset();
       attachVideo(null);
@@ -666,6 +717,7 @@
       lastVideoScan = Date.now();
       scanVideo();
     }
+    syncYouTubePlacementControl();
     updateCaption();
     positionOverlay();
   }
@@ -693,6 +745,7 @@
       }
       resetPrefetch(true);
       clearCaption();
+      syncYouTubePlacementControl();
       restoreTrack();
       source = "none";
       state = "disabled";
@@ -746,6 +799,9 @@
   }
 
   function onStorageChange(changes, area) {
+    if (area === "local" && placementButton && changes[YOUTUBE_SUBTITLES_BELOW_KEY]) {
+      applyYouTubePlacement(changes[YOUTUBE_SUBTITLES_BELOW_KEY].newValue);
+    }
     if (area === "local" && changes[settingsKey]) {
       settingsRevision += 1;
       applySettings(changes[settingsKey].newValue);
@@ -823,14 +879,18 @@
       document.removeEventListener("fullscreenchange", positionOverlay);
       chrome.storage.onChanged.removeListener(onStorageChange);
       chrome.runtime.onMessage.removeListener(onMessage);
+      placementButton?.remove();
       host.remove();
       delete globalThis.__udemyDualContent;
     },
   };
   const initialSettingsRevision = settingsRevision;
-  chrome.storage.local.get(settingsKey).then((saved) => {
-    if (!disposed && settingsRevision === initialSettingsRevision) applySettings(saved[settingsKey]);
-  }, () => {
-    if (!disposed && settingsRevision === initialSettingsRevision) applySettings();
-  });
+  chrome.storage.local.get(placementButton ? [settingsKey, YOUTUBE_SUBTITLES_BELOW_KEY] : settingsKey)
+    .then(applyInitialSettings, () => applyInitialSettings({}));
+
+  function applyInitialSettings(saved) {
+    if (disposed) return;
+    if (placementButton && youtubeSubtitlesBelow === undefined) applyYouTubePlacement(saved[YOUTUBE_SUBTITLES_BELOW_KEY]);
+    if (settingsRevision === initialSettingsRevision) applySettings(saved[settingsKey]);
+  }
 })();
