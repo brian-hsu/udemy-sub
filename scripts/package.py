@@ -9,7 +9,7 @@ version = json.loads((source / "manifest.json").read_text(encoding="utf-8"))["ve
 output = root / "dist" / f"udemy-dual-subtitles-{version}.zip"
 runtime_types = {
     "background": {".js"},
-    "content": {".js"},
+    "content": {".css", ".js"},
     "export": {".css", ".html", ".js"},
     "icons": {".png"},
     "native": {".mjs"},

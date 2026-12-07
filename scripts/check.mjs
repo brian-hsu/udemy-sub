@@ -16,7 +16,7 @@ assert.deepEqual(manifest.optional_host_permissions, ['https://notebook.googleap
 assert.match(manifest.key, /^[A-Za-z0-9+/]+=*$/, 'manifest key pins the extension ID used by OAuth redirects');
 assert(!JSON.stringify(manifest).includes('<all_urls>'));
 const paths = [manifest.background.service_worker, manifest.action.default_popup, ...Object.values(manifest.action.default_icon),
-  ...Object.values(manifest.icons), ...manifest.content_scripts.flatMap(item => item.js)];
+  ...Object.values(manifest.icons), ...manifest.content_scripts.flatMap(item => [...(item.js ?? []), ...(item.css ?? [])])];
 for (const path of paths) assert(existsSync(resolve(extension, path)), `Missing runtime file: ${path}`);
 function check(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
