@@ -42,6 +42,8 @@
   let settingsRevision = 0;
   let cacheEpoch = 0;
   let localSession = null;
+  let localModelDownload = null;
+  let localModelProgress = null;
   const translated = new Map();
   const inFlight = new Map();
   const hiddenNative = new Map();
@@ -375,10 +377,38 @@
     try {
       const availability = await api.availability(LOCAL_TRANSLATION_PAIR);
       if (availability === "unavailable") return { error: "此瀏覽器無法使用 Chrome 本機翻譯。" };
-      if (availability !== "available") return { error: "請從擴充功能設定下載 Chrome 英翻繁中模型。" };
+      if (availability !== "available") return { error: "請在擴充功能設定按「下載模型」，啟用此網站的 Chrome 本機翻譯。" };
       return { translator: await api.create({ ...LOCAL_TRANSLATION_PAIR, signal }) };
     } catch {
       return { error: "無法啟動 Chrome 本機翻譯，可重試或切換來源。" };
+    }
+  }
+
+  async function getLocalModelStatus() {
+    if (localModelDownload) return { state: "preparing", progress: localModelProgress };
+    try {
+      return { state: await globalThis.Translator?.availability(LOCAL_TRANSLATION_PAIR) ?? "unavailable" };
+    } catch {
+      return { state: "unavailable" };
+    }
+  }
+
+  async function downloadLocalModel() {
+    try {
+      const translator = await globalThis.Translator.create({
+        ...LOCAL_TRANSLATION_PAIR,
+        signal: AbortSignal.timeout(180000),
+        monitor(monitor) {
+          monitor.addEventListener("downloadprogress", event => {
+            if (event.total > 0) localModelProgress = Math.round(event.loaded / event.total * 100);
+          });
+        },
+      });
+      translator.destroy();
+      await chrome.storage.local.set({ [LOCAL_MODEL_REVISION]: Date.now() });
+      return { ok: true };
+    } catch {
+      return { ok: false };
     }
   }
 
@@ -840,6 +870,18 @@
   }
 
   function onMessage(request, _sender, respond) {
+    if (request?.type === "GET_LOCAL_MODEL_STATUS") {
+      void getLocalModelStatus().then(respond);
+      return true;
+    }
+    if (request?.type === "DOWNLOAD_LOCAL_MODEL") {
+      localModelDownload ??= downloadLocalModel().finally(() => {
+        localModelDownload = null;
+        localModelProgress = null;
+      });
+      void localModelDownload.then(respond);
+      return true;
+    }
     if (request?.type !== "GET_STATUS") return;
     respond({ site, enabled: settings.enabled, videoFound: Boolean(video), source, state, message,
       ...(settings.translationProvider === LOCAL_PROVIDER ? { cacheCount: translated.size } : {}),

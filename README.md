@@ -58,7 +58,7 @@ Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說�
 | Google 翻譯（Chrome 字典介面） | Google 的另一個雲端介面，可手動切換。 |
 | Microsoft 翻譯（Edge） | 將英文字幕翻成繁體中文（`zh-Hant`）。 |
 | MyMemory | 翻譯記憶庫與機器翻譯，有每日免費額度。 |
-| Chrome 本機翻譯 | 在支援 Translator API 的桌面版 Chrome 按「下載模型」，模型就緒後即可在裝置上翻譯字幕。 |
+| Chrome 本機翻譯 | 在支援 Translator API 的桌面版 Chrome，先開啟 Udemy 或 YouTube 影片，再從擴充功能選「Chrome 本機翻譯」並按「下載模型」。首次在該網站使用時，即使 Chrome 已下載模型，也可能需要按一次來啟用。 |
 | ChatGPT 訂閱翻譯 | 使用者授權後，以符合資格的 ChatGPT 訂閱用量翻譯字幕。需要本機助手。 |
 
 雲端字幕來源與網頁翻譯都免填 API 金鑰。整頁與懸停翻譯固定使用 Google 翻譯。雲端服務可能限流或變更介面。想在裝置上翻譯字幕，可選擇 Chrome 本機翻譯。[Chrome Translator API](https://developer.chrome.com/docs/ai/translator-api) · [隱私權與權限](PRIVACY.md)

@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR, LOCAL_MODEL_REVISION,
+  const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER,
     CHATGPT_PROVIDER, PAGE_TRANSLATION_COMMAND, HOVER_TRANSLATION_SETTING, normalizeSiteSettings,
     siteFromUrl, isWebPageUrl, udemyCourseFromUrl } = globalThis.UdemyDual;
   const hasExtension = Boolean(globalThis.chrome?.runtime?.id && chrome.storage?.local);
@@ -62,55 +62,52 @@
     const status = byId("localModelStatus");
     const button = byId("downloadLocalModel");
     button.hidden = downloadingLocalModel || !["downloadable", "downloading", "error"].includes(localModelState);
-    if (downloadingLocalModel) {
+    if (downloadingLocalModel || localModelState === "preparing") {
       status.textContent = localModelProgress === null ? "正在準備英翻繁中模型…"
         : `正在下載英翻繁中模型 ${localModelProgress}%`;
     } else {
       status.textContent = {
         available: "英翻繁中模型已就緒，可離線翻譯。",
-        downloadable: "首次使用需要下載英翻繁中模型。",
+        downloadable: "請下載英翻繁中模型，或啟用已下載的模型。",
         downloading: "模型仍在下載，可重新連接並查看進度。",
         unavailable: "此瀏覽器目前無法使用 Chrome 本機翻譯。",
         error: "模型準備失敗，請重試或切換來源。",
+        "open-site": `請在 ${SITES[selectedSite].name} 影片分頁開啟擴充功能設定，再下載模型。`,
+        "reload-tab": "請重新整理影片分頁，再開啟擴充功能設定。",
       }[localModelState] || "正在檢查英翻繁中模型…";
     }
   }
 
+  function getLocalModelTab() {
+    return activeSite === selectedSite ? pageTranslationTab : null;
+  }
+
   async function refreshLocalModel() {
-    if (settings.translationProvider !== LOCAL_PROVIDER || downloadingLocalModel) return;
-    try {
-      localModelState = hasExtension
-        ? await globalThis.Translator?.availability(LOCAL_TRANSLATION_PAIR) ?? "unavailable"
-        : "unavailable";
-    } catch {
-      localModelState = "unavailable";
+    if (settings.translationProvider !== LOCAL_PROVIDER) return;
+    const tabId = getLocalModelTab();
+    if (!hasExtension) localModelState = "unavailable";
+    else if (tabId === null) localModelState = "open-site";
+    else {
+      const result = await chrome.tabs.sendMessage(tabId, { type: "GET_LOCAL_MODEL_STATUS" }, { frameId: 0 }).catch(() => null);
+      if (tabId !== getLocalModelTab()) return;
+      localModelState = result?.state ?? "reload-tab";
+      localModelProgress = result?.progress ?? null;
     }
     renderLocalModel();
   }
 
   async function downloadLocalModel() {
-    if (!hasExtension || !globalThis.Translator || downloadingLocalModel) return;
+    const tabId = getLocalModelTab();
+    if (!hasExtension || tabId === null || downloadingLocalModel) return;
     downloadingLocalModel = true;
     localModelProgress = null;
     renderLocalModel();
     try {
-      const translator = await Translator.create({
-        ...LOCAL_TRANSLATION_PAIR,
-        signal: AbortSignal.timeout(180000),
-        monitor(monitor) {
-          monitor.addEventListener("downloadprogress", event => {
-            if (event.total > 0) {
-              localModelProgress = Math.round(event.loaded / event.total * 100);
-              renderLocalModel();
-            }
-          });
-        },
-      });
-      translator.destroy();
-      localModelState = "available";
-      await chrome.storage.local.set({ [LOCAL_MODEL_REVISION]: Date.now() });
+      // Create the translator on the video site using the download button's user gesture.
+      const result = await chrome.tabs.sendMessage(tabId, { type: "DOWNLOAD_LOCAL_MODEL" }, { frameId: 0 });
+      localModelState = result?.ok ? "available" : "error";
     } catch {
-      localModelState = "error";
+      localModelState = "reload-tab";
     } finally {
       downloadingLocalModel = false;
       renderLocalModel();
@@ -502,6 +499,7 @@
     if (hasExtension) {
       const timer = setInterval(() => {
         void refreshStatus();
+        if (downloadingLocalModel || localModelState === "preparing") void refreshLocalModel();
         void refreshCache();
         void refreshChatGPT();
         void refreshPageTranslation();

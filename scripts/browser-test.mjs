@@ -286,40 +286,35 @@ try {
   const mockContentTranslator = await videoSession.send('Runtime.evaluate', {
     contextId: isolatedWorld.id,
     expression: `Object.defineProperty(globalThis, 'Translator', { configurable: true, value: {
-      async availability() {
-        const { localModelRevision } = await chrome.storage.local.get('localModelRevision');
-        return localModelRevision ? 'available' : 'downloadable';
-      },
+      ready: false,
+      async availability() { return this.ready ? 'available' : 'downloadable'; },
       async create(options) {
+        if (!this.ready && !navigator.userActivation.isActive) throw new DOMException('User activation required', 'NotAllowedError');
         if (options.sourceLanguage !== 'en' || options.targetLanguage !== 'zh-Hant') throw new Error('Unexpected model');
-        return { translate: async text => '本機：' + text };
+        this.ready = true;
+        return { translate: async text => '本機：' + text, destroy() {} };
       }
     } })`,
   });
   assert(!mockContentTranslator.exceptionDetails);
+  await page.bringToFront();
+  await popup.reload();
+  await popup.locator('#enabled:not(:disabled)').waitFor();
   await popup.evaluate(() => {
-    let ready = false;
     Object.defineProperty(globalThis, 'Translator', { configurable: true, value: {
-      availability: async () => ready ? 'available' : 'downloadable',
-      async create(options) {
-        if (!navigator.userActivation.isActive || options.sourceLanguage !== 'en' || options.targetLanguage !== 'zh-Hant') {
-          throw new Error('Model setup requires activation and the correct language pair');
-        }
-        ready = true;
-        return { destroy() {} };
-      },
+      availability: async () => 'available',
     } });
   });
   await popup.locator('#translationProvider').selectOption('chromelocal');
-  await waitText(page.locator('.subtitle-note'), '下載 Chrome 英翻繁中模型');
+  await waitText(page.locator('.subtitle-note'), 'Chrome');
   await setCue('Private local caption');
-  await popup.locator('#downloadLocalModel').click();
+  await popup.locator('#downloadLocalModel').click({ timeout: 3000 });
   await popup.locator('#localModelStatus').filter({ hasText: '模型已就緒' }).waitFor();
   await waitText(translated, '本機：Private local caption');
   assert.equal(await worker.evaluate(() => testCalls.includes('Private local caption')), false);
   await popup.locator('#translationProvider').selectOption('google');
   await waitText(translated, '繁中：Private local caption');
-  console.log('PASS Chrome local model setup, model revision, local caption and cloud isolation');
+  console.log('PASS Chrome model setup activates the course origin even when the popup already reports the model ready');
 
   await page.bringToFront();
   await page.locator('#fullscreen').evaluate(button => {
