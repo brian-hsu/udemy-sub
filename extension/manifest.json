@@ -34,6 +34,7 @@
     },
     {
       "matches": ["https://*.udemy.com/*"],
+      "css": ["content/udemy-captions.css"],
       "js": ["content/helpers.js", "content/timeline.js", "content/content.js", "content/course-export.js"],
       "run_at": "document_idle"
     },

@@ -1,0 +1,9 @@
+[class*="well-module--container--"]:has(> #udemy-dual-subtitles[data-below-player="udemy"]:not([hidden])) {
+  height: auto !important;
+  min-height: 4em;
+  flex-shrink: 0;
+}
+
+[class*="well-module--container--"]:has(> #udemy-dual-subtitles[data-below-player="udemy"]:not([hidden])) > [class*="well-module--text--"] {
+  position: absolute !important;
+}

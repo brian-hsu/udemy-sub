@@ -32,7 +32,7 @@
   const editable = 'textarea, [contenteditable]:not([contenteditable="false"])';
   const courseInfo = ".uct-card-info";
   const ignored = `${outputSelector}, pre, code, script, style, video, audio, iframe,
-    #udemy-dual-subtitles, [data-purpose="captions-display"], .caption-window, ${courseInfo}, .uct-toolbar`;
+    #udemy-dual-subtitles, [data-purpose="captions-display"], [class*="well-module--container--"], .caption-window, ${courseInfo}, .uct-toolbar`;
   const excluded = `${ignored}, [hidden], [aria-hidden="true"], [translate="no"], .notranslate`;
   // Shared traditional forms such as 「里」 and 「台」 do not indicate simplified Chinese.
   const simplifiedHan = /[这们说国学车门见东书时会发开关对过还从让给话听读写体简译欢网页浏览显应义为与个么样实经类术问间长当边种处头现点连图电总来请谢认识资讯观确难画爱帮语汉习广马动务报乐风优标验软细节设计复杂测试传觉该详毕吗买卖备单宝统联运]/u;

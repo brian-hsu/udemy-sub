@@ -12,8 +12,10 @@
   const isYouTube = site === "youtube";
   const YOUTUBE_SUBTITLES_BELOW_KEY = "youtubeSubtitlesBelow";
   const youtube = isYouTube ? globalThis.UdemyYouTube : null;
+  const UDEMY_WELL_SELECTOR = '[class*="well-module--container--"]';
+  const UDEMY_WELL_CUE_SELECTOR = `${UDEMY_WELL_SELECTOR} > [class*="well-module--text--"]`;
   const CUE_SELECTOR = isYouTube ? ".ytp-caption-segment"
-    : '[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-text"], [class*="captions-display--captions-cue-"]';
+    : `[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-"], ${UDEMY_WELL_CUE_SELECTOR}`;
   const PLAYER_SELECTOR = isYouTube ? "#movie_player, #shorts-player, .html5-video-player"
     : '[data-purpose="video-player"], [data-purpose="video-player-container"], [data-purpose="video-container"], [class*="video-player--video-player"], [class*="video-player--container"]';
   const CAPTIONS_SELECTOR = isYouTube ? ".caption-window" : '[data-purpose="captions-display"]';
@@ -71,9 +73,11 @@
   style.textContent = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important; pointer-events: none !important; display: block !important; transform: translateY(-100%) !important; }
     :host([hidden]) { display: none !important; }
-    :host([data-below-player]) { position: static !important; transform: none !important; padding-bottom: 16px; }
+    :host([data-below-player]) { position: static !important; transform: none !important; }
+    :host([data-below-player="udemy"]) { width: min(100%, 720px); }
+    :host([data-below-player="youtube"]) { padding-bottom: 16px; }
     .subtitle-box { box-sizing: border-box; width: fit-content; max-width: 100%; margin: 0 auto; padding: var(--subtitle-padding); border-radius: 0; background: var(--subtitle-background); text-align: center; color: #fff; font-family: system-ui, -apple-system, "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif; line-height: var(--subtitle-line-height); text-shadow: var(--subtitle-shadow); overflow-wrap: anywhere; }
-    :host([data-below-player]) .subtitle-box { width: auto; padding: 4px 8px 8px; background: #0f0f0f; border-bottom: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, .35)); }
+    :host([data-below-player="youtube"]) .subtitle-box { width: auto; padding: 4px 8px 8px; background: #0f0f0f; border-bottom: 1px solid var(--yt-spec-10-percent-layer, rgba(128, 128, 128, .35)); }
     .subtitle-original { font-size: var(--subtitle-original-size); color: var(--subtitle-original-color); white-space: pre-line; }
     .subtitle-translation { font-size: var(--subtitle-size); color: var(--subtitle-translated-color); font-weight: 400; white-space: pre-line; }
     .subtitle-note { margin-top: 3px; font-size: 12px; color: #b7c6df; }
@@ -199,11 +203,14 @@
       restoreNative();
       return;
     }
-    if (!fullscreen && youtubeSubtitlesBelow && youtubeTitle?.isConnected) {
-      if (host.parentElement !== youtubeTitle) youtubeTitle.prepend(host);
-      if (!host.hasAttribute("data-below-player")) {
+    const udemyWell = isYouTube ? null : player?.querySelector(UDEMY_WELL_SELECTOR);
+    const below = udemyWell?.getClientRects().length ? udemyWell
+      : !fullscreen && youtubeSubtitlesBelow && youtubeTitle?.isConnected ? youtubeTitle : null;
+    if (below && (!fullscreen || fullscreen.contains(below))) {
+      if (host.parentElement !== below) below.prepend(host);
+      if (host.dataset.belowPlayer !== site) {
         host.style.removeProperty("width");
-        host.setAttribute("data-below-player", "");
+        host.dataset.belowPlayer = site;
       }
       host.hidden = false;
       hideNative();
@@ -641,6 +648,8 @@
   };
 
   function getPlayer(element) {
+    const shaka = !isYouTube && element.closest('[data-purpose="shaka-video-player"]');
+    if (shaka) return shaka;
     const known = element.closest(PLAYER_SELECTOR);
     if (known || isYouTube) return known;
     let candidate = element.parentElement;

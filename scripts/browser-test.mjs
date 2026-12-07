@@ -54,6 +54,8 @@ try {
   });
   let fixture = await readFile(join(root, 'demo/index.html'), 'utf8');
   fixture = fixture.replace(/<script[\s\S]*?<\/script>/g, '');
+  fixture = fixture.replace('<section data-purpose="video-player"', '<div data-purpose="shaka-video-player"><section data-purpose="video-player"')
+    .replace('</section>', '</section></div>');
   await context.route('https://www.udemy.com/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     if (pathname.endsWith('/test-clip.mp4')) {
@@ -108,6 +110,47 @@ try {
   assert.equal(await page.locator('[data-purpose="captions-cue-text"]').evaluate(node => getComputedStyle(node).visibility), 'hidden');
   await page.screenshot({ path: join(artifacts, 'player-preview.png') });
   console.log('PASS actual MV3 loading, messaging, DOM bilingual overlay and native caption hiding');
+
+  const placeCueBelow = below => page.locator('[data-purpose="shaka-video-player"]').evaluate((player, below) => {
+    const videoArea = player.querySelector('[data-purpose="video-player"]');
+    const overlayCue = videoArea.querySelector('[data-purpose="captions-cue-text"]');
+    const text = overlayCue.textContent;
+    if (below) {
+      overlayCue.hidden = true;
+      const well = document.createElement('div');
+      well.className = 'well-module--container--9Y7tq';
+      well.style.cssText = 'display:flex;justify-content:center;height:48px;overflow:hidden';
+      const cue = document.createElement('span');
+      cue.className = 'well-module--text--pTRTZ';
+      cue.textContent = text;
+      well.append(cue);
+      player.append(well);
+    } else {
+      player.querySelector('[class^="well-module--container--"]').remove();
+      overlayCue.hidden = false;
+    }
+  }, below);
+  await placeCueBelow(true);
+  const well = page.locator('[class^="well-module--container--"]');
+  const wellCue = well.locator('span');
+  await waitText(well.locator('.subtitle-translation'), '函式讓我們可以重複使用同一段程式碼。');
+  assert.equal(await well.locator('.subtitle-original').innerText(), 'A function lets us reuse the same piece of code.');
+  const videoRect = await page.locator('video').boundingBox();
+  const wellRect = await well.boundingBox();
+  const translationRect = await well.locator('.subtitle-translation').boundingBox();
+  assert(wellRect.y >= videoRect.y + videoRect.height, 'the subtitle well starts below the video');
+  assert(translationRect.y + translationRect.height <= wellRect.y + wellRect.height, 'the well does not clip the translation');
+  assert.equal(await wellCue.isVisible(), false);
+  await wellCue.evaluate(cue => { cue.textContent = 'Next cue below the video'; });
+  await waitText(well.locator('.subtitle-translation'), '繁中：Next cue below the video');
+  await popup.locator('#enabled').uncheck();
+  await wellCue.waitFor({ state: 'visible' });
+  await popup.locator('#enabled').check();
+  await waitText(well.locator('.subtitle-translation'), '繁中：Next cue below the video');
+  await placeCueBelow(false);
+  await waitText(translated, '函式讓我們可以重複使用同一段程式碼。');
+  assert((await original.boundingBox()).y < videoRect.y + videoRect.height);
+  console.log('PASS Udemy dual captions follow the native below-video setting and restore the native cue when disabled');
 
   await setCue('Slow old caption');
   await waitText(original, 'Slow old caption');

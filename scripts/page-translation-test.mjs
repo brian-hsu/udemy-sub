@@ -68,6 +68,7 @@ try {
       <div contenteditable><p>Editable content</p></div>
       <div><span contenteditable>Nested editable content</span></div>
       ${Array.from({ length: 9 }, (_, i) => `<p>Lesson paragraph ${i + 1}.</p>`).join('')}
+      <div class="well-module--container--9Y7tq"><span class="well-module--text--pTRTZ">A live subtitle below the video.</span></div>
       <div id="below">An offscreen paragraph rendered as a div.</div>
       <p id="long">${longText}</p>
     </main><aside><nav><h2 id="outline">Course contents</h2><ul>
@@ -115,7 +116,7 @@ try {
   const longRequests = initial.filter(text => text.includes('paragraph contains several sentences.'));
   assert.equal(longRequests.length, 2);
   assert.equal(longRequests.join(' '), longText);
-  assert(!initial.some(text => /hidden|opted out|editable|繁體中文/i.test(text)));
+  assert(!initial.some(text => /hidden|opted out|editable|繁體中文|live subtitle/i.test(text)));
   console.log('PASS Alt+Q fallback turns on translation of headings, paragraphs, list labels and offscreen content');
 
   await page.locator('#dynamicItem').evaluate(item => { item.hidden = false; });
