@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "雙語課堂 · Udemy 和 YouTube 繁體中文字幕",
   "short_name": "雙語課堂",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "將 Udemy 和 YouTube 的英文字幕翻成繁體中文，支援雙語顯示。按 Alt+Q 翻譯網頁，或按住 Ctrl 翻譯游標下方的文字。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3wumr0j9Ei5nttQ0ILJ48nGFXtLjkbhrj/YxOfVHK/ZpKq1kkiQ6UyBrFES+S9rkQV95GemB9OkM/ihWevW2AzDsXUJulPSltE3ZiV6Gzh0MEOqkNF25pz6WSmpPUS3u9saP/qV3QqE8qiKyh3XC0lhex4NirlXB8XU61TuSr9R8wJwEaOj8LUto5lmyzF0LzpCB0fCV8SYqns9zu0PQUA4LnOEUHCFlAeUwh9EAn+h3skXVYh8Yr9LatHrdgB9XLGIf+1JJRv0+IRCMoo1xpyk+O33PHqDGLcScB6BlR6jjLt1faBCM1Hgza6ZtUeYOyAXiVG5D1h/tCxPlKu8ZNQIDAQAB",
   "minimum_chrome_version": "111",
