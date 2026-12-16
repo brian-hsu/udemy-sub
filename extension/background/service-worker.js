@@ -7,7 +7,7 @@ import { handlePageTranslationMessage, togglePageTranslation } from "./page-tran
 const { SITES, CHATGPT_PROVIDER, CHATGPT_REVISION, PAGE_TRANSLATION_COMMAND, normalizeSiteSettings, normalizeCaption, siteFromUrl } = UdemyDual;
 const chatgpt = createChatGPTBridge(resetChatGPT);
 const sites = Object.entries(SITES).map(([id, config]) => {
-  const cachePrefix = id === "udemy" ? CACHE_KEY : `youtube-${CACHE_KEY}`;
+  const cachePrefix = id === "udemy" ? CACHE_KEY : `${id}-${CACHE_KEY}`;
   const queueLimits = id === "youtube" ? { maxConcurrent: 3, maxPrefetch: 2 } : {};
   const translators = Object.fromEntries(PROVIDER_NAMES.map(provider => [provider,
     createTranslator({ storage: chrome.storage.session, provider, cachePrefix, ...queueLimits })]));

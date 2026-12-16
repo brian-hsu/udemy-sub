@@ -33,6 +33,7 @@ Google、MyMemory 和 Microsoft 的翻譯請求不附上瀏覽器憑證或來源
 | `storage` | 儲存擴充功能設定與暫存譯文。 |
 | `activeTab` 和 `scripting` | 使用者開啟面板或按快捷鍵後，對目前分頁啟用網頁翻譯。 |
 | Udemy、Udemy CDN 和 YouTube 的 HTTPS 網域 | 讀取播放器字幕並顯示譯文，或在使用者操作時匯出 Udemy 課程字幕。Udemy 的 HTTPS WebVTT 檔和 YouTube 播放器讀取的字幕回應有大小限制。 |
+| `tv.apple.com` | 啟用 Apple TV 雙語字幕後，讀取播放器選取的英文字幕並顯示譯文。不存取 Apple 帳號或下載影片。 |
 | Google 翻譯、MyMemory、Microsoft Edge 的指定 HTTPS 網域 | 傳送待翻譯的字幕或網頁文字並接收譯文。 |
 | 選用 `nativeMessaging` | 由使用者授權，讓擴充功能能與 ChatGPT 本機助手通訊。 |
 | 選用 `identity`、`notebook.googleapis.com` 和 `oauth2.googleapis.com` | 第一次一鍵上傳時由使用者授權，用來登入 Google、上傳字幕至 Gemini Notebook 及撤銷權杖。 |

@@ -496,6 +496,121 @@ try {
   assert.equal(await popup.locator('#enabled').isChecked(), true);
   console.log('PASS domain detection, YouTube captions and navigation, and independent Udemy/YouTube settings');
 
+  const appleVideo = (await readFile(videoPath)).toString('base64');
+  await context.route('https://tv.apple.com/**', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html lang="zh-Hant">
+      <style>
+        video { object-fit: contain; }
+        main:fullscreen video { display: block; width: 100vw; height: 100vh; }
+      </style>
+      <dialog style="margin: 0; top: 40px; left: 80px; transform: translate(24px, 16px)">
+      <main data-testid="video-player">
+      <div data-testid="video-container">
+        <video width="640" height="360" src="data:video/mp4;base64,${appleVideo}"></video>
+      </div>
+      <button id="fullscreen" onclick="this.parentElement.requestFullscreen()">Fullscreen</button>
+      <label>Subtitles <select id="captions">
+        <option value="off">Off</option><option value="en">English (CC)</option><option value="zh">繁體中文</option>
+      </select></label></main></dialog><script>
+        document.querySelector('dialog').showModal();
+        const video = document.querySelector('video');
+        const en = video.addTextTrack('captions', 'English (CC)', 'en-US');
+        const zh = video.addTextTrack('subtitles', '繁體中文', 'zh-Hant');
+        for (const [track, start, end, text] of [
+          [en, 0, 4, 'Hello from Apple TV'], [en, 5, 9, 'Next Apple TV caption'], [zh, 0, 12, '官方繁體中文字幕'],
+        ]) {
+          const cue = new VTTCue(start, end, text);
+          cue.snapToLines = false;
+          cue.line = 98;
+          track.addCue(cue);
+        }
+        document.querySelector('#captions').onchange = ({ target: { value } }) => {
+          en.mode = value === 'en' ? 'showing' : 'disabled';
+          zh.mode = value === 'zh' ? 'showing' : 'disabled';
+        };
+      </script></html>`,
+  }));
+  const apple = await context.newPage();
+  apple.on('pageerror', error => pageErrors.push(error.message));
+  await apple.goto('https://tv.apple.com/tw/movie/example');
+  await apple.bringToFront();
+  await popup.reload();
+  await popup.locator('#enabled:not(:disabled)').waitFor();
+  assert.equal(await popup.locator('#site').inputValue(), 'appleTv');
+  assert(!(await popup.locator('#enabled').isChecked()));
+  assert(await popup.locator('#courseExport').isHidden());
+  const appleOverlay = apple.locator('#udemy-dual-subtitles');
+  const appleEnglish = appleOverlay.locator('.subtitle-original');
+  const appleChinese = appleOverlay.locator('.subtitle-translation');
+  const captions = apple.getByLabel('Subtitles');
+  const video = apple.locator('video');
+  await apple.waitForFunction(() => document.querySelector('video').readyState >= 2);
+  await video.evaluate(node => { node.currentTime = 1; });
+  const { x, y, width, height } = await video.boundingBox();
+  const nativeRegion = () => apple.screenshot({ clip: { x, y: y + height - 40, width, height: 40 } });
+  const overlayRegion = () => apple.screenshot({ clip: { x, y: y + height - 160, width, height: 120 } });
+  const cleanVideo = await nativeRegion();
+  const cleanSubtitleArea = await overlayRegion();
+  await captions.selectOption('en');
+  await apple.waitForFunction(() => document.querySelector('video').textTracks[0].activeCues.length === 1);
+  await apple.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const nativeEnglish = await nativeRegion();
+  assert(!nativeEnglish.equals(cleanVideo), 'Chrome should paint its native cue before the extension takes over');
+  assert(await appleOverlay.isHidden());
+  await popup.locator('#enabled').check();
+  await appleChinese.filter({ hasText: '繁中：Hello from Apple TV' }).waitFor();
+  assert.equal(await appleEnglish.innerText(), 'Hello from Apple TV');
+  assert(!(await overlayRegion()).equals(cleanSubtitleArea), 'Bilingual text must be painted over the modal video');
+  assert((await nativeRegion()).equals(cleanVideo), 'The native cue should not duplicate the bilingual overlay');
+  assert.equal(await video.evaluate(node => node.textTracks[0].mode), 'showing');
+  await apple.screenshot({ path: join(artifacts, 'apple-tv-subtitles.png') });
+  await popup.locator('#displayMode').selectOption('translated');
+  await appleEnglish.waitFor({ state: 'hidden' });
+  assert(await appleChinese.isVisible());
+  await popup.locator('#displayMode').selectOption('dual');
+  await appleEnglish.waitFor({ state: 'visible' });
+  const subtitlePosition = popup.getByLabel('字幕位置', { exact: true });
+  await subtitlePosition.fill('0');
+  assert.equal(await popup.locator('#bottomOffsetValue').innerText(), '貼齊播放器底部');
+  await apple.waitForFunction(() => {
+    const video = document.querySelector('video');
+    const box = document.querySelector('#udemy-dual-subtitles').shadowRoot.querySelector('.subtitle-box');
+    return Math.abs(box.getBoundingClientRect().bottom - video.getBoundingClientRect().bottom) < 1;
+  });
+  await popup.reload();
+  await popup.locator('#enabled:not(:disabled)').waitFor();
+  assert.equal(await subtitlePosition.inputValue(), '0');
+  await apple.locator('#fullscreen').click();
+  await apple.waitForFunction(() => {
+    const host = document.querySelector('#udemy-dual-subtitles');
+    if (!document.fullscreenElement?.contains(host)) return false;
+    const video = document.querySelector('video');
+    const frame = video.getBoundingClientRect();
+    const pictureBottom = frame.top + (frame.height + frame.width * video.videoHeight / video.videoWidth) / 2;
+    const box = host.shadowRoot.querySelector('.subtitle-box').getBoundingClientRect();
+    return Math.abs(box.bottom - innerHeight) < 1 && box.top > pictureBottom;
+  });
+  await apple.screenshot({ path: join(artifacts, 'apple-tv-subtitles-fullscreen.png') });
+  await video.evaluate(node => { node.currentTime = 6; });
+  await appleChinese.filter({ hasText: '繁中：Next Apple TV caption' }).waitFor();
+  await captions.selectOption('zh');
+  await appleOverlay.waitFor({ state: 'hidden' });
+  assert.equal(await video.evaluate(node => node.textTracks[1].mode), 'showing');
+  await captions.selectOption('en');
+  await appleChinese.filter({ hasText: '繁中：Next Apple TV caption' }).waitFor();
+  await captions.selectOption('off');
+  await appleOverlay.waitFor({ state: 'hidden' });
+  await apple.evaluate(() => document.exitFullscreen());
+  await video.evaluate(node => { node.currentTime = 1; });
+  await captions.selectOption('en');
+  await apple.locator('dialog:modal #udemy-dual-subtitles .subtitle-translation')
+    .filter({ hasText: '繁中：Hello from Apple TV' }).waitFor();
+  await popup.locator('#enabled').uncheck();
+  await appleOverlay.waitFor({ state: 'hidden' });
+  assert((await nativeRegion()).equals(nativeEnglish), 'Disabling the extension should restore Chrome’s cue');
+  console.log('PASS Apple TV captions reach the player edge and stay below the picture in fullscreen, follow seeking, and restore native cues');
+
   await popup.setViewportSize({ width: 380, height: 800 });
   await popup.locator('body').screenshot({ path: join(artifacts, 'popup-preview.png') });
   const popupBox = await popup.locator('body').boundingBox();

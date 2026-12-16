@@ -67,6 +67,7 @@ test("service worker authorizes messages, honors stored settings, and broadcasts
   const popup = { id, url: `chrome-extension://${id}/popup/popup.html`, tab: { id: 1 } };
   const content = { id, url: "https://www.udemy.com/course/example/", tab: { id: 2 } };
   const youtube = { id, url: "https://www.youtube.com/watch?v=test", tab: { id: 3 } };
+  const appleTv = { id, url: "https://tv.apple.com/tw/movie/example", tab: { id: 4 } };
   const send = (message, sender = popup) => new Promise((resolve) => { onMessage(message, sender, resolve); });
   try {
     await import(`../extension/background/service-worker.js?test=${Date.now()}`);
@@ -128,6 +129,15 @@ test("service worker authorizes messages, honors stored settings, and broadcasts
     onStorageChange({ settings: { newValue: local.settings } }, "local");
     assert.equal((await send({ type: "TRANSLATE", text: "Hello" }, content)).code, "DISABLED");
     assert.equal((await send({ type: "TRANSLATE", text: "Hello", provider: "googledict" }, youtube)).text, "字典介面");
+
+    assert.equal((await send({ type: "TRANSLATE", text: "Hello" }, appleTv)).code, "DISABLED");
+    local.appleTvSettings = { enabled: true, translationProvider: "googledict" };
+    onStorageChange({ appleTvSettings: { newValue: local.appleTvSettings } }, "local");
+    assert.equal((await send({ type: "TRANSLATE", text: "Hello" }, appleTv)).text, "字典介面");
+    assert.deepEqual(await send({ type: "CACHE_STATS", site: "appleTv" }), { ok: true, count: 1 });
+    assert.deepEqual(await send({ type: "CLEAR_CACHE", site: "appleTv" }), { ok: true });
+    assert.deepEqual(await send({ type: "CACHE_STATS", site: "appleTv" }), { ok: true, count: 0 });
+    assert.deepEqual(await send({ type: "CACHE_STATS", site: "youtube" }), { ok: true, count: 1 });
 
     const webPage = { id, url: "https://example.com/article", tab: { id: 4 }, frameId: 0, documentId: "page-document" };
     assert.equal((await send({ type: "SET_PAGE_TRANSLATION", tabId: 4, enabled: true }, webPage)).ok, false);

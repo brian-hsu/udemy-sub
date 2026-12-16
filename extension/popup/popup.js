@@ -186,12 +186,14 @@
   }
 
   function render() {
-    const { name } = SITES[selectedSite];
+    const { name, minBottomOffset } = SITES[selectedSite];
     byId("site").value = selectedSite;
     byId("enable-title").textContent = `${name} 雙語字幕`;
-    byId("siteHelp").textContent = selectedSite === "youtube"
-      ? "在 YouTube 播放器開啟 CC，再從設定選單選擇英文或英文（自動產生）。"
-      : "在 Udemy 播放器的 CC 選單選擇英文或 English [Auto] 字幕。";
+    byId("siteHelp").textContent = {
+      udemy: "在 Udemy 播放器的 CC 選單選擇英文或 English [Auto] 字幕。",
+      youtube: "在 YouTube 播放器開啟 CC，再從設定選單選擇英文或英文（自動產生）。",
+      appleTv: "在 tv.apple.com 播放影片，從播放器的字幕選單選擇英文或英文（CC／SDH）。",
+    }[selectedSite];
     byId("translationProvider").value = settings.translationProvider;
     renderLocalModel();
     renderChatGPT();
@@ -200,11 +202,13 @@
     for (const id of ["originalFontSize", "originalColor", "translatedColor", "backgroundColor", "lineHeight", "paddingVertical", "paddingHorizontal"]) byId(id).value = settings[id];
     for (const id of ["originalFontSize", "lineHeight", "paddingVertical", "paddingHorizontal"]) byId(`${id}Value`).textContent = `${settings[id]}${id === "lineHeight" ? "" : " px"}`;
     byId("fontSize").value = settings.fontSize;
+    byId("bottomOffset").min = minBottomOffset;
     byId("bottomOffset").value = settings.bottomOffset;
     byId("backgroundOpacity").value = Math.round(settings.backgroundOpacity * 100);
     byId("displayMode").value = settings.displayMode;
     byId("fontSizeValue").textContent = `${settings.fontSize} px`;
-    byId("bottomOffsetValue").textContent = `距底部 ${settings.bottomOffset}%`;
+    byId("bottomOffsetValue").textContent = minBottomOffset === 0 && settings.bottomOffset === 0
+      ? "貼齊播放器底部" : `距底部 ${settings.bottomOffset}%`;
     byId("backgroundOpacityValue").textContent = `${Math.round(settings.backgroundOpacity * 100)}%`;
     const preview = byId("previewCaption");
     preview.style.bottom = `${settings.bottomOffset}%`;

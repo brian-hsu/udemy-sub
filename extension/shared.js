@@ -14,8 +14,9 @@
   const TRANSLATION_PROVIDERS = Object.freeze(["google", "googledict", "mymemory", "microsoft", LOCAL_PROVIDER, CHATGPT_PROVIDER]);
 
   const SITES = Object.freeze({
-    udemy: Object.freeze({ name: "Udemy", domain: "udemy.com", settingsKey: "settings", cacheRevisionKey: "cacheRevision" }),
-    youtube: Object.freeze({ name: "YouTube", domain: "youtube.com", settingsKey: "youtubeSettings", cacheRevisionKey: "youtubeCacheRevision" }),
+    udemy: Object.freeze({ name: "Udemy", domain: "udemy.com", subdomains: true, settingsKey: "settings", cacheRevisionKey: "cacheRevision", minBottomOffset: 5 }),
+    youtube: Object.freeze({ name: "YouTube", domain: "youtube.com", subdomains: true, optIn: true, settingsKey: "youtubeSettings", cacheRevisionKey: "youtubeCacheRevision", minBottomOffset: 5 }),
+    appleTv: Object.freeze({ name: "Apple TV", domain: "tv.apple.com", optIn: true, settingsKey: "appleTvSettings", cacheRevisionKey: "appleTvCacheRevision", minBottomOffset: 0 }),
   });
 
   const DEFAULT_SETTINGS = Object.freeze({
@@ -41,14 +42,14 @@
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
   }
 
-  function normalizeSettings(value = {}) {
+  function normalizeSettings(value = {}, minBottomOffset = SITES.udemy.minBottomOffset) {
     if (!value || typeof value !== "object") value = {};
     const color = (key) => /^#[\da-f]{6}$/i.test(value[key]) ? value[key].toLowerCase() : DEFAULT_SETTINGS[key];
     return {
       enabled: typeof value.enabled === "boolean" ? value.enabled : DEFAULT_SETTINGS.enabled,
       translationProvider: TRANSLATION_PROVIDERS.includes(value.translationProvider) ? value.translationProvider : DEFAULT_SETTINGS.translationProvider,
       fontSize: Math.round(boundedNumber(value.fontSize, 24, 14, 40)),
-      bottomOffset: boundedNumber(value.bottomOffset, 14, 5, 45),
+      bottomOffset: boundedNumber(value.bottomOffset, DEFAULT_SETTINGS.bottomOffset, minBottomOffset, 45),
       backgroundOpacity: value.styleVersion === 1 ? boundedNumber(value.backgroundOpacity, 0.5, 0, 1) : 0.5,
       displayMode: ["dual", "translated"].includes(value.displayMode) ? value.displayMode : "dual",
       originalFontSize: Math.round(boundedNumber(value.originalFontSize, boundedNumber(value.fontSize, 24, 14, 40), 14, 40)),
@@ -68,8 +69,8 @@
       const url = new URL(value);
       if (url.protocol !== "https:") return null;
       return Object.keys(SITES).find((id) => {
-        const { domain } = SITES[id];
-        return url.hostname === domain || url.hostname.endsWith(`.${domain}`);
+        const { domain, subdomains } = SITES[id];
+        return url.hostname === domain || (subdomains && url.hostname.endsWith(`.${domain}`));
       }) || null;
     } catch {
       return null;
@@ -90,8 +91,9 @@
   }
 
   function normalizeSiteSettings(site, value) {
-    const settings = normalizeSettings(value);
-    if (site === "youtube" && typeof value?.enabled !== "boolean") settings.enabled = false;
+    const profile = SITES[site];
+    const settings = normalizeSettings(value, profile?.minBottomOffset);
+    if (profile?.optIn && typeof value?.enabled !== "boolean") settings.enabled = false;
     return settings;
   }
 

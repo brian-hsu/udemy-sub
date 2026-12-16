@@ -1,10 +1,10 @@
-# 雙語課堂｜Udemy、YouTube 繁體中文字幕與網頁翻譯
+# 雙語課堂｜Udemy、YouTube、Apple TV 雙語字幕與網頁翻譯
 
-**看英文課程，不用在影片和翻譯分頁之間來回切換。** 雙語課堂是一款開源 Chrome 擴充功能，將 Udemy、YouTube 與 Shorts 的英文字幕翻成繁體中文，可同時顯示英文原文，方便對照專有名詞。設定介面與文件都使用繁體中文及臺灣常見用語。
+雙語課堂是一款開源 Chrome 擴充功能，將 Udemy、YouTube（含 Shorts）和 Apple TV 網頁版的英文字幕翻成繁體中文，可同時顯示英文原文。設定介面與文件都使用繁體中文及臺灣常見用語。
 
 [下載安裝 ZIP](https://github.com/brian-hsu/udemy-sub/releases) · [安裝教學](#安裝) · [回報翻譯或相容性問題](https://github.com/brian-hsu/udemy-sub/issues/new)
 
-- **繁體中文字幕**。支援 Udemy、YouTube 和 YouTube Shorts，可顯示英文與繁中雙字幕，或只顯示繁中。可分別調整兩個網站的翻譯來源、字級、顏色和字幕位置。
+- **繁體中文字幕**。可顯示英文與繁中雙字幕，或只顯示繁中。每個網站可分別調整翻譯來源、字級、顏色和字幕位置。
 - **提前翻譯字幕**。取得英文字幕時間軸時，會依播放位置準備後續字幕。播放器只提供畫面字幕時，會逐句翻譯。
 - **匯出 Udemy 課程字幕**（1.0.0 起）。將整門課可取得的英文字幕合併為 TXT，或連結 Google 帳戶後一鍵上傳至 Gemini Notebook。
 - **繁體中文網頁翻譯**。按 **Alt+Q** 開關整頁翻譯，或按住 **Ctrl**，把滑鼠移到想翻譯的文字上。
@@ -36,13 +36,15 @@ Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說�
 
 **影片字幕**。在播放器的 CC 選單選擇「英文」或「英文（自動產生）」，再開啟擴充功能面板確認雙語字幕已啟用。YouTube 與 Shorts 第一次使用時需要開啟 YouTube 雙語字幕。在「顯示語言」可選擇「英文 ＋ 繁體中文」或「僅繁體中文」。等待譯文或翻譯失敗時仍會顯示英文。
 
+**Apple TV 網頁版**。在桌面版 Chrome 開啟 [tv.apple.com](https://tv.apple.com/)，播放影片並在播放器的字幕選單選擇英文或英文（CC／SDH）。第一次使用時，從擴充功能面板開啟「Apple TV 雙語字幕」。將「字幕位置」拉到最左可貼齊播放器底部；全螢幕時，下方黑邊夠高就能把雙字幕放到影片畫面之外。繁中是由選定的翻譯來源產生，不是 Apple 提供的繁中字幕。不適用於 Apple TV app 或機上盒。
+
 **Udemy 字幕位置**。在播放器的「字幕 → 字幕設定」開啟「在影片下顯示」，英語與繁體中文字幕就會一起移到影片下方；關閉後會一起回到影片內。不需要另外調整擴充功能。
 
 **YouTube 字幕位置**。在一般影片頁按播放器 CC 旁的「字幕↑／字幕↓」，即可在播放器內和影片下方切換。放在下方時，字幕在標題上方置中顯示，並以細線與標題分隔，不會在影片內重複顯示。位置會記住；進入全螢幕時暫時改在播放器內顯示。
 
 **整頁翻譯**。在一般 HTTP 或 HTTPS 網頁按 **Alt+Q**，或在工具列面板開啟「翻譯網頁」。譯文會顯示在原文下方，優先處理目前畫面。再按一次或關閉開關即可收起譯文。快捷鍵可在 `chrome://extensions/shortcuts` 修改。
 
-**Ctrl 懸停翻譯**。按住 **Ctrl** 並把游標移到文字上，放開 **Ctrl** 即可收起譯文。Udemy、YouTube 可直接使用，其他網頁先在該分頁開啟一次擴充功能面板。面板有獨立的懸停翻譯開關。
+**Ctrl 懸停翻譯**。按住 **Ctrl** 並把游標移到文字上，放開 **Ctrl** 即可收起譯文。支援雙語字幕的網站可直接使用，其他網頁先在該分頁開啟一次擴充功能面板。面板有獨立的懸停翻譯開關。
 
 ### 匯出 Udemy 課程字幕至 Gemini Notebook（1.0.0 起）
 
@@ -58,7 +60,7 @@ Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說�
 | Google 翻譯（Chrome 字典介面） | Google 的另一個雲端介面，可手動切換。 |
 | Microsoft 翻譯（Edge） | 將英文字幕翻成繁體中文（`zh-Hant`）。 |
 | MyMemory | 翻譯記憶庫與機器翻譯，有每日免費額度。 |
-| Chrome 本機翻譯 | 在支援 Translator API 的桌面版 Chrome，先開啟 Udemy 或 YouTube 影片，再從擴充功能選「Chrome 本機翻譯」並按「下載模型」。首次在該網站使用時，即使 Chrome 已下載模型，也可能需要按一次來啟用。 |
+| Chrome 本機翻譯 | 在支援 Translator API 的桌面版 Chrome，先開啟支援雙語字幕的影片，再從擴充功能選「Chrome 本機翻譯」並按「下載模型」。首次在該網站使用時，即使 Chrome 已下載模型，也可能需要按一次來啟用。 |
 | ChatGPT 訂閱翻譯 | 使用者授權後，以符合資格的 ChatGPT 訂閱用量翻譯字幕。需要本機助手。 |
 
 雲端字幕來源與網頁翻譯都免填 API 金鑰。整頁與懸停翻譯固定使用 Google 翻譯。雲端服務可能限流或變更介面。想在裝置上翻譯字幕，可選擇 Chrome 本機翻譯。[Chrome Translator API](https://developer.chrome.com/docs/ai/translator-api) · [隱私權與權限](PRIVACY.md)
@@ -100,4 +102,4 @@ node extension/native/install.mjs nechhkffmicnoombhcghblgfebbpjpdp ~/.config/chr
 
 雙語課堂的程式碼採 GPL-3.0 授權。[授權條款](LICENSE) · [第三方參考與致謝](NOTICE.md)
 
-本專案是獨立維護的非官方擴充功能，與 Udemy、YouTube、Google 或 OpenAI 無隸屬關係。開源授權不涵蓋第三方商標、平台影片或字幕內容。
+本專案是獨立維護的非官方擴充功能，與 Udemy、YouTube、Apple、Google 或 OpenAI 無隸屬關係。開源授權不涵蓋第三方商標、平台影片或字幕內容。

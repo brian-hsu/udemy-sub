@@ -9,14 +9,21 @@ test('site settings use separate keys and only match the supported HTTPS domains
   assert.equal(siteFromUrl('https://business.udemy.com/'), 'udemy');
   assert.equal(siteFromUrl('https://www.youtube.com/watch?v=test'), 'youtube');
   assert.equal(siteFromUrl('https://youtube.com/'), 'youtube');
+  assert.equal(siteFromUrl('https://tv.apple.com/tw/movie/example'), 'appleTv');
   for (const url of ['https://notyoutube.com/', 'https://www.youtube.com.example.com/', 'https://youtube.com@fake.test/',
-    'http://www.youtube.com/', 'https://youtu.be/test', 'https://udemy.com.example.com/', undefined]) {
+    'http://www.youtube.com/', 'https://youtu.be/test', 'https://udemy.com.example.com/', 'https://apple.com/',
+    'https://amp-account.tv.apple.com/', 'https://tv.apple.com.example.com/', 'http://tv.apple.com/', undefined]) {
     assert.equal(siteFromUrl(url), null);
   }
   assert.equal(SITES.udemy.settingsKey, 'settings');
-  assert.notEqual(SITES.udemy.settingsKey, SITES.youtube.settingsKey);
+  const sites = Object.values(SITES);
+  assert.equal(new Set(sites.map(site => site.settingsKey)).size, sites.length);
+  assert.equal(new Set(sites.map(site => site.cacheRevisionKey)).size, sites.length);
   assert.equal(normalizeSiteSettings('udemy', { enabled: true, fontSize: 32 }).fontSize, 32);
-  assert.deepEqual(normalizeSiteSettings('youtube', { enabled: 'true' }), { ...DEFAULT_SETTINGS, enabled: false });
+  for (const site of ['youtube', 'appleTv']) {
+    assert.deepEqual(normalizeSiteSettings(site, { enabled: 'true' }), { ...DEFAULT_SETTINGS, enabled: false });
+    assert.equal(normalizeSiteSettings(site, { enabled: true }).enabled, true);
+  }
 });
 
 test('corrupted settings revert to safe defaults and discard unknown properties', () => {
@@ -37,6 +44,16 @@ test('subtitle settings enforce visible size and position bounds', () => {
     backgroundOpacity: 5, styleVersion: 1, displayMode: 'translated' }), {
     ...DEFAULT_SETTINGS, enabled: false, fontSize: 40, originalFontSize: 40, bottomOffset: 5, backgroundOpacity: 1, displayMode: 'translated',
   });
+});
+
+test('Apple TV can move subtitles to the player edge without changing the other sites’ minimum', () => {
+  assert.equal(normalizeSiteSettings('appleTv', { bottomOffset: 0 }).bottomOffset, 0);
+  assert.equal(normalizeSiteSettings('appleTv', { bottomOffset: -10 }).bottomOffset, 0);
+  assert.equal(normalizeSiteSettings('appleTv', { bottomOffset: 50 }).bottomOffset, 45);
+  assert.equal(normalizeSiteSettings('appleTv').bottomOffset, DEFAULT_SETTINGS.bottomOffset);
+  for (const site of ['udemy', 'youtube']) {
+    assert.equal(normalizeSiteSettings(site, { bottomOffset: 0 }).bottomOffset, 5);
+  }
 });
 
 test('appearance defaults match reference and migrate previous stored settings', () => {

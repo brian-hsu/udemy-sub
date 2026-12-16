@@ -9,14 +9,18 @@
   const site = siteFromUrl(location.href) || (globalThis.chrome?.runtime?.id === "local-demo" ? "udemy" : null);
   if (!site) return;
   const { name, settingsKey, cacheRevisionKey } = SITES[site];
+  const isUdemy = site === "udemy";
   const isYouTube = site === "youtube";
+  const isAppleTV = site === "appleTv";
+  const APPLE_TV_REPLACED_CUES = "data-udemy-dual-replaced-cues";
   const YOUTUBE_SUBTITLES_BELOW_KEY = "youtubeSubtitlesBelow";
   const youtube = isYouTube ? globalThis.UdemyYouTube : null;
   const UDEMY_WELL_SELECTOR = '[class*="well-module--container--"]';
   const UDEMY_WELL_CUE_SELECTOR = `${UDEMY_WELL_SELECTOR} > [class*="well-module--text--"]`;
   const CUE_SELECTOR = isYouTube ? ".ytp-caption-segment"
     : `[data-purpose="captions-cue-text"], [class*="captions-display--captions-cue-"], ${UDEMY_WELL_CUE_SELECTOR}`;
-  const PLAYER_SELECTOR = isYouTube ? "#movie_player, #shorts-player, .html5-video-player"
+  const PLAYER_SELECTOR = isAppleTV ? '[data-testid="video-container"]'
+    : isYouTube ? "#movie_player, #shorts-player, .html5-video-player"
     : '[data-purpose="video-player"], [data-purpose="video-player-container"], [data-purpose="video-container"], [class*="video-player--video-player"], [class*="video-player--container"]';
   const CAPTIONS_SELECTOR = isYouTube ? ".caption-window" : '[data-purpose="captions-display"]';
   let settings = normalizeSiteSettings(site);
@@ -75,6 +79,7 @@
   style.textContent = `
     :host { all: initial; position: fixed !important; z-index: 2147483647 !important; pointer-events: none !important; display: block !important; transform: translateY(-100%) !important; }
     :host([hidden]) { display: none !important; }
+    :host([data-player-dialog]) { position: absolute !important; }
     :host([data-below-player]) { position: static !important; transform: none !important; }
     :host([data-below-player="udemy"]) { width: min(100%, 720px); }
     :host([data-below-player="youtube"]) { padding-bottom: 16px; }
@@ -133,6 +138,10 @@
   }
 
   function restoreNative() {
+    if (isAppleTV) {
+      video?.removeAttribute(APPLE_TV_REPLACED_CUES);
+      return;
+    }
     for (const [element, saved] of hiddenNative) {
       if (element.style.getPropertyValue("visibility") === "hidden" && element.style.getPropertyPriority("visibility") === "important") {
         if (saved.value) element.style.setProperty("visibility", saved.value, saved.priority);
@@ -150,6 +159,11 @@
   }
 
   function hideNative() {
+    if (isAppleTV) {
+      // Keep the track in showing mode so the player's subtitle selection is unchanged.
+      video.toggleAttribute(APPLE_TV_REPLACED_CUES, true);
+      return;
+    }
     const elements = nativeElements();
     for (const [element, saved] of hiddenNative) {
       if (!elements.includes(element)) {
@@ -205,7 +219,7 @@
       restoreNative();
       return;
     }
-    const udemyWell = isYouTube ? null : player?.querySelector(UDEMY_WELL_SELECTOR);
+    const udemyWell = isUdemy ? player?.querySelector(UDEMY_WELL_SELECTOR) : null;
     const below = udemyWell?.getClientRects().length ? udemyWell
       : !fullscreen && youtubeSubtitlesBelow && youtubeTitle?.isConnected ? youtubeTitle : null;
     if (below && (!fullscreen || fullscreen.contains(below))) {
@@ -219,20 +233,32 @@
       return;
     }
     host.removeAttribute("data-below-player");
-    const parent = fullscreen || document.body;
+    const modal = isAppleTV ? video.closest("dialog:modal") : null;
+    const dialog = modal && (!fullscreen || fullscreen.contains(modal)) ? modal : null;
+    const parent = dialog || fullscreen || document.body;
     if (!parent) return;
     if (host.parentElement !== parent) parent.append(host);
+    host.toggleAttribute("data-player-dialog", Boolean(dialog));
     const videoStyle = getComputedStyle(video);
-    const rect = pictureRect(video.getBoundingClientRect(), video.videoWidth, video.videoHeight, videoStyle.objectFit);
+    const videoRect = video.getBoundingClientRect();
+    const rect = pictureRect(videoRect, video.videoWidth, video.videoHeight, videoStyle.objectFit);
     const visible = videoStyle.visibility !== "hidden" && rect.width > 30 && rect.height > 30 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
     host.hidden = !visible;
     if (!visible) {
       restoreNative();
       return;
     }
-    host.style.setProperty("left", `${rect.left + rect.width * .04}px`, "important");
+    const dialogRect = dialog?.getBoundingClientRect();
+    const offsetX = dialogRect ? dialogRect.left + dialog.clientLeft - dialog.scrollLeft : 0;
+    const offsetY = dialogRect ? dialogRect.top + dialog.clientTop - dialog.scrollTop : 0;
+    let { bottom, height } = rect;
+    if (isAppleTV) {
+      bottom = Math.min(videoRect.bottom, innerHeight, dialogRect?.bottom ?? Infinity);
+      height = bottom - Math.max(videoRect.top, 0, dialogRect?.top ?? -Infinity);
+    }
+    host.style.setProperty("left", `${rect.left - offsetX + rect.width * .04}px`, "important");
     host.style.setProperty("width", `${rect.width * .92}px`, "important");
-    host.style.setProperty("top", `${rect.bottom - rect.height * settings.bottomOffset / 100}px`, "important");
+    host.style.setProperty("top", `${bottom - offsetY - height * settings.bottomOffset / 100}px`, "important");
     hideNative();
   }
 
@@ -276,6 +302,10 @@
       const cues = readYouTubeTimeline();
       prefetchMode = cues ? "youtube" : "none";
       return cues;
+    }
+    if (isAppleTV) {
+      prefetchMode = "none";
+      return null;
     }
     if (currentText) {
       selectedVtt = [...vttSources.values()].find(cues => timelineMatches(cues, currentText, video.currentTime)) || null;
@@ -324,7 +354,7 @@
     const first = prefetchMode === "youtube" ? youtube.cueIndex(cues, time) : 0;
     const nextCues = prefetchMode === "youtube" ? cues.slice(first, first + 13) : cues;
     upcoming = nextCues ? upcomingTexts(nextCues, time, 13).filter(text => text !== currentText).slice(0, 12) : [];
-    if (!cues && !isYouTube) void discoverTimeline();
+    if (!cues && isUdemy) void discoverTimeline();
     if (Date.now() < prefetchCooldownUntil) return;
     const provider = settings.translationProvider;
     const available = upcoming.filter(text => !translated.has(text) && !inFlight.has(text) && !prefetchJobs.has(text)
@@ -540,19 +570,17 @@
 
   function selectTrack() {
     if (!video || !settings.enabled) return;
-    const candidates = isYouTube ? Array.from(video.textTracks).filter(item => item.mode !== "disabled") : video.textTracks;
+    const candidates = isAppleTV ? Array.from(video.textTracks).filter(item => item.mode === "showing")
+      : isYouTube ? Array.from(video.textTracks).filter(item => item.mode !== "disabled") : video.textTracks;
     const selected = chooseEnglishTrack(candidates, track);
     if (selected !== track) {
       resetPrefetch(true);
       restoreTrack(selected?.mode === "showing");
       track = selected;
       clearCaption();
-      if (track) {
-        previousTrackMode = track.mode;
-        track.addEventListener("cuechange", updateCaption);
-      }
+      if (track) track.addEventListener("cuechange", updateCaption);
     }
-    if (track && track.mode !== "hidden") {
+    if (!isAppleTV && track && track.mode !== "hidden") {
       previousTrackMode = track.mode;
       track.mode = "hidden";
     }
@@ -587,7 +615,7 @@
   }
 
   function readDomCaption() {
-    if (isYouTube && youtubeCCOff()) return "";
+    if (isAppleTV || (isYouTube && youtubeCCOff())) return "";
     const showingOtherLanguage = Array.from(video?.textTracks || []).some((item) =>
       item !== track && item.mode === "showing" && item.language && !/^en(?:-|$)/i.test(item.language));
     if (showingOtherLanguage) return "";
@@ -615,8 +643,8 @@
       return;
     }
     selectTrack();
-    if (track?.cues?.length) {
-      showCaption(cueText(track), "track");
+    if (isAppleTV || track?.cues?.length) {
+      showCaption(cueText(track), track ? "track" : "none");
       refreshPrefetch();
       return;
     }
@@ -678,10 +706,10 @@
   };
 
   function getPlayer(element) {
-    const shaka = !isYouTube && element.closest('[data-purpose="shaka-video-player"]');
+    const shaka = isUdemy && element.closest('[data-purpose="shaka-video-player"]');
     if (shaka) return shaka;
     const known = element.closest(PLAYER_SELECTOR);
-    if (known || isYouTube) return known;
+    if (known || !isUdemy) return known;
     let candidate = element.parentElement;
     for (let depth = 0; depth < 3 && candidate?.parentElement && candidate.parentElement !== document.body; depth += 1) {
       if (candidate.querySelector(CUE_SELECTOR) || candidate.querySelector(CAPTIONS_SELECTOR)) break;
@@ -701,6 +729,7 @@
       for (const [event, listener] of Object.entries(videoEvents)) video.removeEventListener(event, listener);
       video.textTracks.removeEventListener("addtrack", updateCaption);
       video.textTracks.removeEventListener("removetrack", updateCaption);
+      if (isAppleTV) video.textTracks.removeEventListener("change", updateCaption);
       resizeObserver.unobserve(video);
     }
     video = next;
@@ -710,13 +739,14 @@
     state = settings.enabled ? "waiting" : "disabled";
     message = video ? "請在播放器 CC 選擇 English 字幕。" : `尚未偵測到 ${name} 影片。`;
     if (video) {
-      if (player) captionObserver.observe(player, {
+      if (player && !isAppleTV) captionObserver.observe(player, {
         childList: true, characterData: true, subtree: true,
         ...(isYouTube ? { attributeFilter: ["aria-pressed", "lang"] } : {}),
       });
       for (const [event, listener] of Object.entries(videoEvents)) video.addEventListener(event, listener);
       video.textTracks.addEventListener("addtrack", updateCaption);
       video.textTracks.addEventListener("removetrack", updateCaption);
+      if (isAppleTV) video.textTracks.addEventListener("change", updateCaption);
       resizeObserver.observe(video);
       updateCaption();
     }
@@ -729,7 +759,7 @@
       return;
     }
     const candidates = Array.from(document.querySelectorAll("video")).filter((candidate) => {
-      if (isYouTube && !candidate.closest(PLAYER_SELECTOR)) return false;
+      if (!isUdemy && !candidate.closest(PLAYER_SELECTOR)) return false;
       const rect = candidate.getBoundingClientRect();
       const computed = getComputedStyle(candidate);
       return rect.width > 30 && rect.height > 30 && computed.display !== "none" && computed.visibility !== "hidden";
@@ -896,12 +926,12 @@
   }) : null;
   shortsObserver?.observe(document, { attributes: true, subtree: true,
     attributeFilter: ["is-active", "active", "video-id", "data-video-id"] });
-  const resourceObserver = isYouTube ? null : new PerformanceObserver(list => {
+  const resourceObserver = isUdemy ? new PerformanceObserver(list => {
     for (const entry of list.getEntries()) {
       if (/\.vtt(?:\?|$)/i.test(entry.name)) observedResources.push({ name: entry.name, startTime: entry.startTime });
     }
     observedResources.splice(0, Math.max(0, observedResources.length - 24));
-  });
+  }) : null;
   resourceObserver?.observe({ type: "resource", buffered: true });
   const resizeObserver = new ResizeObserver(positionOverlay);
   const interval = setInterval(tick, 250);

@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "雙語課堂 · Udemy 和 YouTube 繁體中文字幕",
+  "name": "雙語課堂 · Udemy、YouTube 和 Apple TV 繁體中文字幕",
   "short_name": "雙語課堂",
-  "version": "1.1.2",
-  "description": "將 Udemy 和 YouTube 的英文字幕翻成繁體中文，支援雙語顯示。按 Alt+Q 翻譯網頁，或按住 Ctrl 翻譯游標下方的文字。",
+  "version": "1.2.0",
+  "description": "將 Udemy、YouTube 和 Apple TV 網頁版的英文字幕翻成繁體中文，支援雙語顯示。按 Alt+Q 翻譯網頁，或按住 Ctrl 翻譯游標下方的文字。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3wumr0j9Ei5nttQ0ILJ48nGFXtLjkbhrj/YxOfVHK/ZpKq1kkiQ6UyBrFES+S9rkQV95GemB9OkM/ihWevW2AzDsXUJulPSltE3ZiV6Gzh0MEOqkNF25pz6WSmpPUS3u9saP/qV3QqE8qiKyh3XC0lhex4NirlXB8XU61TuSr9R8wJwEaOj8LUto5lmyzF0LzpCB0fCV8SYqns9zu0PQUA4LnOEUHCFlAeUwh9EAn+h3skXVYh8Yr9LatHrdgB9XLGIf+1JJRv0+IRCMoo1xpyk+O33PHqDGLcScB6BlR6jjLt1faBCM1Hgza6ZtUeYOyAXiVG5D1h/tCxPlKu8ZNQIDAQAB",
   "minimum_chrome_version": "111",
   "permissions": ["storage", "activeTab", "scripting"],
   "optional_permissions": ["nativeMessaging", "identity"],
-  "host_permissions": ["https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://edge.microsoft.com/*", "https://*.udemy.com/*", "https://*.udemycdn.com/*", "https://*.youtube.com/*"],
+  "host_permissions": ["https://translate.googleapis.com/*", "https://api.mymemory.translated.net/*", "https://edge.microsoft.com/*", "https://*.udemy.com/*", "https://*.udemycdn.com/*", "https://*.youtube.com/*", "https://tv.apple.com/*"],
   "optional_host_permissions": ["https://notebook.googleapis.com/*", "https://oauth2.googleapis.com/*"],
   "background": {
     "service_worker": "background/service-worker.js",
@@ -21,7 +21,7 @@
     }
   },
   "action": {
-    "default_title": "雙語課堂 · Udemy 和 YouTube",
+    "default_title": "雙語課堂 · Udemy、YouTube 和 Apple TV",
     "default_popup": "popup/popup.html",
     "default_icon": {"16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png"}
   },
@@ -47,6 +47,12 @@
     {
       "matches": ["https://*.youtube.com/*"],
       "js": ["shared.js", "content/page-translation.js", "content/helpers.js", "content/timeline.js", "content/youtube-timeline.js", "content/content.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://tv.apple.com/*"],
+      "css": ["content/apple-tv-captions.css"],
+      "js": ["shared.js", "content/page-translation.js", "content/helpers.js", "content/timeline.js", "content/content.js"],
       "run_at": "document_start"
     }
   ],
