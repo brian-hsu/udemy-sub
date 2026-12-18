@@ -259,10 +259,14 @@ try {
   await popup.goto(`chrome-extension://${new URL(worker.url()).hostname}/popup/popup.html`);
   const hoverSwitch = popup.getByRole('switch', { name: 'Ctrl 懸停翻譯' });
   const pageSwitch = popup.getByRole('switch', { name: /^翻譯網頁/ });
+  const pageFontSize = popup.getByRole('slider', { name: '整頁譯文字體大小' });
+  const fontSize = element => getComputedStyle(element).fontSize;
   await popup.locator('#pageTranslation:enabled').waitFor();
   await popup.getByRole('button', { name: '設定翻譯快捷鍵' }).waitFor();
   assert.equal(await hoverSwitch.isChecked(), true);
   assert.equal(await pageSwitch.isChecked(), false);
+  assert.equal(await pageFontSize.isEnabled(), true);
+  assert.equal(await pageFontSize.inputValue(), '16');
 
   await hoverSwitch.uncheck();
   await popup.locator('#hoverTranslation:enabled').waitFor();
@@ -277,7 +281,21 @@ try {
   await page.keyboard.up('Control');
 
   await pageSwitch.check();
-  await translations.filter({ hasText: '譯文：Independent translation settings' }).waitFor();
+  const pageOutput = translations.filter({ hasText: '譯文：Independent translation settings' });
+  await pageOutput.waitFor();
+  assert.equal(await pageOutput.evaluate(fontSize), '16px');
+  const initialHeight = (await pageOutput.boundingBox()).height;
+  const beforeResize = await requests();
+  for (const [key, size] of [['Home', 12], ['End', 32]]) {
+    await pageFontSize.press(key);
+    await page.waitForFunction(([selector, size]) =>
+      getComputedStyle(document.querySelector(selector)).fontSize === `${size}px`, [marker, size]);
+    assert.equal(await popup.locator('output[for="pageTranslationFontSize"]').textContent(), `${size} px`);
+  }
+  assert((await pageOutput.boundingBox()).height > initialHeight);
+  assert.equal(await page.locator('#switchTarget').evaluate(fontSize), '16px');
+  assert.equal(await popup.locator('#fontSize').inputValue(), '24');
+  assert.deepEqual(await requests(), beforeResize);
   assert.equal(await hoverSwitch.isChecked(), false);
   await hoverSwitch.check();
   await popup.locator('#hoverTranslation:enabled').waitFor();
@@ -289,6 +307,7 @@ try {
   await page.mouse.move(700, 120);
   await moveToText('#switchTarget');
   await tooltip.filter({ hasText: '譯文：Independent translation settings' }).waitFor();
+  assert.equal(await tooltip.evaluate(fontSize), '14px');
   await page.keyboard.up('Control');
 
   await hoverSwitch.uncheck();
@@ -303,6 +322,12 @@ try {
   assert.equal(await tooltip.count(), 0);
   await page.keyboard.up('Control');
   console.log('PASS popup switches control the two translation modes independently and preserve the Ctrl preference after reload');
+  assert.equal(await pageFontSize.inputValue(), '32');
+  await pageSwitch.check();
+  const reloadedOutput = page.locator(`#title + ${marker}`);
+  await reloadedOutput.waitFor();
+  assert.equal(await reloadedOutput.evaluate(fontSize), '32px');
+  console.log('PASS the full-page slider resizes existing translations without retranslating, leaves other text alone, and persists after reload');
 } finally {
   await context?.close();
   await rm(profile, { recursive: true, force: true });

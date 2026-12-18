@@ -2,7 +2,8 @@
 
 (() => {
   const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER,
-    CHATGPT_PROVIDER, PAGE_TRANSLATION_COMMAND, HOVER_TRANSLATION_SETTING, normalizeSiteSettings,
+    CHATGPT_PROVIDER, PAGE_TRANSLATION_COMMAND, HOVER_TRANSLATION_SETTING, PAGE_TRANSLATION_FONT_SIZE,
+    normalizePageTranslationFontSize, normalizeSiteSettings,
     siteFromUrl, isWebPageUrl, udemyCourseFromUrl, youtubeVideoFromUrl } = globalThis.UdemyDual;
   const hasExtension = Boolean(globalThis.chrome?.runtime?.id && chrome.storage?.local);
   const byId = (id) => document.getElementById(id);
@@ -214,19 +215,24 @@
     preview.style.bottom = `${settings.bottomOffset}%`;
     UdemyDual.applySubtitleStyle(preview, settings, 0.67);
     byId("previewEnglish").hidden = settings.displayMode === "translated";
-    for (const id of ["fontSize", "bottomOffset", "backgroundOpacity", "originalFontSize", "lineHeight", "paddingVertical", "paddingHorizontal"]) {
-      const slider = byId(id);
-      const progress = ((Number(slider.value) - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100;
-      slider.style.setProperty("--progress", `${progress}%`);
-      slider.setAttribute("aria-valuetext", byId(`${id}Value`).textContent);
-    }
+    for (const id of ["fontSize", "bottomOffset", "backgroundOpacity", "originalFontSize", "lineHeight", "paddingVertical", "paddingHorizontal"]) updateSlider(byId(id));
     renderStatus();
   }
 
-  async function persistSettings() {
+  function updateSlider(slider) {
+    const progress = ((slider.valueAsNumber - Number(slider.min)) / (Number(slider.max) - Number(slider.min))) * 100;
+    slider.style.setProperty("--progress", `${progress}%`);
+    slider.setAttribute("aria-valuetext", byId(`${slider.id}Value`).textContent);
+  }
+
+  function persistSiteSettings() {
     profiles[selectedSite] = settings;
+    return persistSetting(SITES[selectedSite].settingsKey, settings);
+  }
+
+  async function persistSetting(key, value) {
     if (!hasExtension) return;
-    queuedSettings[SITES[selectedSite].settingsKey] = settings;
+    queuedSettings[key] = value;
     if (saving) return;
     saving = true;
     showSaveStatus("正在儲存…");
@@ -236,7 +242,7 @@
         queuedSettings = {};
         await chrome.storage.local.set(snapshot);
       }
-      showSaveStatus("網站設定已儲存");
+      showSaveStatus("設定已儲存");
     } catch {
       showSaveStatus("設定尚未儲存，請再調整一次或重新開啟。", true);
     } finally {
@@ -390,12 +396,14 @@
   }
 
   async function initialize() {
+    const { key: pageFontSizeKey, defaultValue, min, max } = PAGE_TRANSLATION_FONT_SIZE;
+    let pageFontSize = defaultValue;
     let loaded = !hasExtension;
     let hoverEnabled = true;
     if (hasExtension) {
       try {
         const [stored, tab] = await Promise.all([
-          chrome.storage.local.get([...Object.values(SITES).map(site => site.settingsKey), WELCOME_KEY, HOVER_TRANSLATION_SETTING]),
+          chrome.storage.local.get([...Object.values(SITES).map(site => site.settingsKey), WELCOME_KEY, HOVER_TRANSLATION_SETTING, pageFontSizeKey]),
           getActiveTab().catch(() => null),
         ]);
         for (const [site, { settingsKey }] of Object.entries(SITES)) {
@@ -433,6 +441,7 @@
         settings = profiles[selectedSite];
         chatgptWelcomeSeen = stored[WELCOME_KEY] === true;
         hoverEnabled = stored[HOVER_TRANSLATION_SETTING] !== false;
+        pageFontSize = normalizePageTranslationFontSize(stored[pageFontSizeKey]);
         loaded = true;
       } catch {
         showSaveStatus("無法讀取設定，請重新開啟擴充功能。", true);
@@ -446,6 +455,20 @@
     byId("hoverTranslation").disabled = !hasExtension || !loaded;
     byId("hoverTranslation").addEventListener("change", changeHoverTranslation);
     byId("pageTranslation").addEventListener("change", changePageTranslation);
+    const pageFontSizeSlider = byId("pageTranslationFontSize");
+    pageFontSizeSlider.min = min;
+    pageFontSizeSlider.max = max;
+    pageFontSizeSlider.valueAsNumber = pageFontSize;
+    const updatePageFontSizeSlider = () => {
+      byId("pageTranslationFontSizeValue").textContent = `${pageFontSizeSlider.value} px`;
+      updateSlider(pageFontSizeSlider);
+    };
+    updatePageFontSizeSlider();
+    pageFontSizeSlider.disabled = !hasExtension || !loaded;
+    pageFontSizeSlider.addEventListener("input", () => {
+      updatePageFontSizeSlider();
+      void persistSetting(pageFontSizeKey, pageFontSizeSlider.valueAsNumber);
+    });
     byId("configurePageShortcut").addEventListener("click", () => {
       void chrome.tabs.create({ url: "chrome://extensions/shortcuts" }).catch(() => {});
     });
@@ -472,7 +495,7 @@
         else if (id !== "displayMode" && id !== "translationProvider" && !id.endsWith("Color")) value = Number(value);
         settings = normalizeSiteSettings(selectedSite, { ...settings, [id]: value });
         render();
-        void persistSettings();
+        void persistSiteSettings();
         if (id === "translationProvider") {
           resetCacheDisplay();
           void refreshLocalModel();
@@ -484,7 +507,7 @@
       settings = normalizeSiteSettings(selectedSite, { ...DEFAULT_SETTINGS, enabled: settings.enabled,
         bottomOffset: settings.bottomOffset, displayMode: settings.displayMode, translationProvider: settings.translationProvider });
       render();
-      void persistSettings();
+      void persistSiteSettings();
     });
     byId("clearCache").addEventListener("click", async () => {
       const site = selectedSite;

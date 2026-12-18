@@ -11,6 +11,7 @@
   const PAGE_TRANSLATION_MAX_BATCH = 12;
   const PAGE_TRANSLATION_MAX_QUERY = 8400;
   const HOVER_TRANSLATION_SETTING = "hoverTranslationEnabled";
+  const PAGE_TRANSLATION_FONT_SIZE = Object.freeze({ key: "pageTranslationFontSize", defaultValue: 16, min: 12, max: 32 });
   const TRANSLATION_PROVIDERS = Object.freeze(["google", "googledict", "mymemory", "microsoft", LOCAL_PROVIDER, CHATGPT_PROVIDER]);
 
   const SITES = Object.freeze({
@@ -40,6 +41,11 @@
   function boundedNumber(value, fallback, min, max) {
     const number = typeof value === "number" ? value : NaN;
     return Number.isFinite(number) ? Math.min(max, Math.max(min, number)) : fallback;
+  }
+
+  function normalizePageTranslationFontSize(value) {
+    const { defaultValue, min, max } = PAGE_TRANSLATION_FONT_SIZE;
+    return Math.round(boundedNumber(value, defaultValue, min, max));
   }
 
   function normalizeSettings(value = {}, minBottomOffset = SITES.udemy.minBottomOffset) {
@@ -149,5 +155,5 @@
     LOCAL_MODEL_REVISION, CHATGPT_PROVIDER, CHATGPT_REVISION, DEFAULT_SETTINGS, siteFromUrl, normalizeSettings,
     normalizeSiteSettings, normalizeCaption, applySubtitleStyle, subtitleBackground, isWebPageUrl, udemyCourseFromUrl,
     youtubeVideoFromUrl, PAGE_TRANSLATION_COMMAND, PAGE_TRANSLATION_MAX_TEXT, PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY,
-    pageTranslationQuerySize, HOVER_TRANSLATION_SETTING });
+    pageTranslationQuerySize, HOVER_TRANSLATION_SETTING, PAGE_TRANSLATION_FONT_SIZE, normalizePageTranslationFontSize });
 })(globalThis);

@@ -5,7 +5,8 @@
   globalThis.udemyDualPageTranslationLoaded = true;
 
   const { DEFAULT_SETTINGS, subtitleBackground, normalizeCaption, PAGE_TRANSLATION_MAX_TEXT,
-    PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY, pageTranslationQuerySize, HOVER_TRANSLATION_SETTING } = UdemyDual;
+    PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY, pageTranslationQuerySize, HOVER_TRANSLATION_SETTING,
+    PAGE_TRANSLATION_FONT_SIZE, normalizePageTranslationFontSize } = UdemyDual;
   const translationColors = {
     color: DEFAULT_SETTINGS.translatedColor,
     background: subtitleBackground({ backgroundColor: DEFAULT_SETTINGS.backgroundColor, backgroundOpacity: 0.9 }),
@@ -17,6 +18,7 @@
     "inline-size": "fit-content",
     "max-inline-size": "100%",
     padding: "0.125em 0.375em",
+    "line-height": "1.25",
     "overflow-wrap": "anywhere",
     ...translationColors,
   });
@@ -40,6 +42,7 @@
   let active = null;
   let nextRunId = 0;
   let lastShortcut = null;
+  let pageFontSize;
   let hoverEnabled;
   let hover = null;
   let tooltip = null;
@@ -108,6 +111,7 @@
     output.dir = "ltr";
     output.setAttribute(outputAttribute, "");
     for (const [property, value] of translationStyle) output.style.setProperty(property, value, "important");
+    output.style.setProperty("font-size", `${pageFontSize ?? PAGE_TRANSLATION_FONT_SIZE.defaultValue}px`, "important");
     output.textContent = text;
     if (after) translationAnchor(element).after(output);
     else target.append(output);
@@ -384,12 +388,28 @@
     if (!event.repeat) toggleByShortcut("page");
   }, true);
 
+  function updatePageFontSize(value) {
+    const size = normalizePageTranslationFontSize(value);
+    if (size === pageFontSize) return;
+    pageFontSize = size;
+    if (!active) return;
+    const cssSize = `${size}px`;
+    for (const entry of active.entries.values()) {
+      entry.output?.style.setProperty("font-size", cssSize, "important");
+    }
+  }
+
+  const pageFontSizeKey = PAGE_TRANSLATION_FONT_SIZE.key;
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local" || !Object.hasOwn(changes, HOVER_TRANSLATION_SETTING)) return;
-    hoverEnabled = changes[HOVER_TRANSLATION_SETTING].newValue !== false;
-    if (!hoverEnabled) clearHover();
+    if (area !== "local") return;
+    if (Object.hasOwn(changes, pageFontSizeKey)) updatePageFontSize(changes[pageFontSizeKey].newValue);
+    if (Object.hasOwn(changes, HOVER_TRANSLATION_SETTING)) {
+      hoverEnabled = changes[HOVER_TRANSLATION_SETTING].newValue !== false;
+      if (!hoverEnabled) clearHover();
+    }
   });
-  chrome.storage.local.get(HOVER_TRANSLATION_SETTING).then(stored => {
+  chrome.storage.local.get([HOVER_TRANSLATION_SETTING, pageFontSizeKey]).then(stored => {
+    if (pageFontSize === undefined) updatePageFontSize(stored[pageFontSizeKey]);
     hoverEnabled ??= stored[HOVER_TRANSLATION_SETTING] !== false;
   }).catch(() => {});
 
