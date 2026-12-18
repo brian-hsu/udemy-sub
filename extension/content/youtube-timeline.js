@@ -27,9 +27,9 @@
     return knownId && knownId !== id ? null : player;
   }
 
-  function jsonEvents(raw) {
+  function jsonEvents(raw, maxEvents) {
     const { events } = JSON.parse(raw);
-    if (!Array.isArray(events) || events.length > MAX_EVENTS) return [];
+    if (!Array.isArray(events) || events.length > maxEvents) return [];
     return events.filter(event => Array.isArray(event?.segs)).map(event => ({
       startTime: typeof event.tStartMs === "number" ? event.tStartMs / 1000 : NaN,
       duration: typeof event.dDurationMs === "number" ? event.dDurationMs / 1000 : 0,
@@ -37,11 +37,11 @@
     }));
   }
 
-  function xmlEvents(raw) {
+  function xmlEvents(raw, maxEvents) {
     if (/<!DOCTYPE/i.test(raw)) return [];
     const xml = new DOMParser().parseFromString(raw, "text/xml");
     const nodes = xml.querySelectorAll("timedtext > body > p, transcript > text");
-    if (xml.querySelector("parsererror") || nodes.length > MAX_EVENTS) return [];
+    if (xml.querySelector("parsererror") || nodes.length > maxEvents) return [];
     return Array.from(nodes, node => {
       const milliseconds = node.localName === "p";
       const start = node.getAttribute(milliseconds ? "t" : "start");
@@ -54,13 +54,14 @@
     });
   }
 
-  function parseTimedText(raw) {
-    if (typeof raw !== "string" || !raw.length || raw.length > MAX_BODY) return [];
+  // The transcript export passes larger limits because it reads a whole track once instead of on every update.
+  function parseTimedText(raw, { maxBody = MAX_BODY, maxEvents = MAX_EVENTS } = {}) {
+    if (typeof raw !== "string" || !raw.length || raw.length > maxBody) return [];
     raw = raw.trim();
     let events;
     try {
-      if (raw.startsWith("{")) events = jsonEvents(raw);
-      else if (raw.startsWith("<")) events = xmlEvents(raw);
+      if (raw.startsWith("{")) events = jsonEvents(raw, maxEvents);
+      else if (raw.startsWith("<")) events = xmlEvents(raw, maxEvents);
       else if (raw.startsWith("WEBVTT")) events = root.UdemyTimeline.parseVtt(raw).map(cue => ({
         ...cue,
         duration: cue.endTime - cue.startTime,

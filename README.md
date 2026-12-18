@@ -7,6 +7,7 @@
 - **繁體中文字幕**。可顯示英文與繁中雙字幕，或只顯示繁中。每個網站可分別調整翻譯來源、字級、顏色和字幕位置。
 - **提前翻譯字幕**。取得英文字幕時間軸時，會依播放位置準備後續字幕。播放器只提供畫面字幕時，會逐句翻譯。
 - **匯出 Udemy 課程字幕**（1.0.0 起）。將整門課可取得的英文字幕合併為 TXT，或連結 Google 帳戶後一鍵上傳至 Gemini Notebook。
+- **匯出 YouTube 影片字幕**。將目前影片的英文字幕整理成附時間標記的 TXT，或上傳至你選擇的 Gemini Notebook 筆記本。
 - **繁體中文網頁翻譯**。按 **Alt+Q** 開關整頁翻譯，或按住 **Ctrl**，把滑鼠移到想翻譯的文字上。
 - **可選擇本機字幕翻譯**。支援的桌面版 Chrome 下載英翻繁中模型後，可在裝置上翻譯字幕。
 
@@ -21,6 +22,7 @@
 | 字幕翻譯、網頁翻譯 | 桌面版 Chrome 111 以上 |
 | Chrome 本機翻譯 | 支援 [Translator API](https://developer.chrome.com/docs/ai/translator-api) 的桌面版 Chrome |
 | 課程字幕匯出 | 可觀看該課程的 Udemy 帳戶；一鍵上傳另需個人 Google 帳戶 |
+| YouTube 影片字幕匯出 | 有英文字幕（含自動產生字幕）的影片；上傳另需個人 Google 帳戶 |
 | ChatGPT 訂閱翻譯 | Linux 或 macOS、Node.js 22 以上、符合資格的 ChatGPT 訂閱 |
 
 1. 到 [GitHub Releases](https://github.com/brian-hsu/udemy-sub/releases) 下載 `udemy-dual-subtitles-<版本>.zip`（不是 `Source code`）並解壓縮。若要從原始碼安裝，請下載或複製這個儲存庫。
@@ -51,6 +53,12 @@ Chrome 有載入未封裝擴充功能的圖文說明。[Chrome 官方安裝說�
 在 Udemy 開啟課程的影片單元，按工具列的「雙語課堂」，在「課程字幕匯出」按「匯出／上傳」，並保持原來的課程分頁開啟。匯出頁可「下載 TXT」，或連結個人 Google 帳戶後「一鍵上傳至 Gemini Notebook」，預設每個影片單元建立一個來源。匯出的是英文原文，不含譯文或影片。
 
 一鍵上傳使用公開預覽的 Gemini Notebook API，不支援 Google Workspace 帳戶，並有上傳速率與來源數量限制。上傳方式、限制、權杖保存與錯誤處理見[課程字幕匯出說明](docs/course-export.md)。
+
+### 匯出 YouTube 影片字幕至 Gemini Notebook
+
+在 YouTube 開啟影片，按工具列的「雙語課堂」，在「影片字幕匯出」按「匯出／上傳」，並保持原來的影片分頁開啟。匯出頁可「下載 TXT」，或按「連結 Google 帳戶並載入筆記本」後，在「目標筆記本」選擇要加入的筆記本（或新增一個），再按「一鍵上傳至 Gemini Notebook」。每部影片建立一個來源，下次會預先選好上次使用的筆記本。
+
+在 YouTube 搜尋結果頁，每部影片下方有「⇪ 匯入筆記本」按鈕，按一下就會把字幕加入上次選擇的筆記本；右下角的面板可切換筆記本。第一次使用時，面板會引導你連結 Google 帳戶並選擇筆記本。詳見[課程字幕匯出說明](docs/course-export.md#youtube-影片字幕)。
 
 ## 選擇字幕翻譯來源
 

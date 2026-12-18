@@ -248,7 +248,9 @@ export function createNotebookClient({
       const query = new URLSearchParams({ pageSize: "100", ...(pageToken ? { pageToken } : {}) });
       const data = await call("GET", `/v1/${notebook}/sources?${query}`, { signal });
       for (const source of Array.isArray(data?.sources) ? data.sources : []) {
-        if (SOURCE_NAME.test(source?.name || "")) sources.push({ name: source.name, state: source.state, error: source.error });
+        if (SOURCE_NAME.test(source?.name || "")) {
+          sources.push({ name: source.name, displayName: clip(source.displayName, 500), state: source.state, error: source.error });
+        }
       }
       pageToken = typeof data?.nextPageToken === "string" ? data.nextPageToken : "";
       if (!pageToken) break;

@@ -3,7 +3,7 @@
 (() => {
   const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER,
     CHATGPT_PROVIDER, PAGE_TRANSLATION_COMMAND, HOVER_TRANSLATION_SETTING, normalizeSiteSettings,
-    siteFromUrl, isWebPageUrl, udemyCourseFromUrl } = globalThis.UdemyDual;
+    siteFromUrl, isWebPageUrl, udemyCourseFromUrl, youtubeVideoFromUrl } = globalThis.UdemyDual;
   const hasExtension = Boolean(globalThis.chrome?.runtime?.id && chrome.storage?.local);
   const byId = (id) => document.getElementById(id);
   const controls = ["translationProvider", "enabled", "fontSize", "bottomOffset", "backgroundOpacity", "displayMode", "originalFontSize", "originalColor", "translatedColor", "backgroundColor", "lineHeight", "paddingVertical", "paddingHorizontal", "textShadow"];
@@ -404,14 +404,21 @@
         activeSite = siteFromUrl(tab?.url);
         if (Number.isInteger(tab?.id) && isWebPageUrl(tab.url)) pageTranslationTab = tab.id;
         const course = udemyCourseFromUrl(tab?.url);
-        if (activeSite === "udemy") byId("courseExport").hidden = false;
-        if (!course || !Number.isInteger(tab.id)) {
+        const video = activeSite === "youtube" ? youtubeVideoFromUrl(tab?.url) : null;
+        if (activeSite === "udemy" || activeSite === "youtube") byId("courseExport").hidden = false;
+        if (activeSite === "youtube") {
+          byId("course-export-title").textContent = "影片字幕匯出";
+          byId("courseExportHint").textContent = "將這部影片的英文字幕存成 TXT，或上傳至你選擇的 Gemini Notebook 筆記本。";
+        }
+        const exportSource = course ? { course: course.url } : video ? { video: video.url } : null;
+        if (!exportSource || !Number.isInteger(tab.id)) {
           byId("openCourseExport").disabled = true;
-          byId("courseExportHint").textContent = "開啟一門課程的影片頁後即可使用。";
+          byId("courseExportHint").textContent = activeSite === "youtube"
+            ? "開啟一部 YouTube 影片後即可使用。" : "開啟一門課程的影片頁後即可使用。";
         } else {
           byId("openCourseExport").addEventListener("click", async () => {
             const url = new URL(chrome.runtime.getURL("export/export.html"));
-            url.search = new URLSearchParams({ tab: String(tab.id), course: course.url }).toString();
+            url.search = new URLSearchParams({ tab: String(tab.id), ...exportSource }).toString();
             const button = byId("openCourseExport");
             button.disabled = true;
             try { await chrome.tabs.create({ url: url.href }); }

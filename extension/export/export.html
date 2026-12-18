@@ -9,14 +9,14 @@
   <body>
     <main>
       <header>
-        <p class="eyebrow">雙語課堂 · 課程字幕匯出</p>
-        <h1>匯出 Udemy 課程字幕</h1>
-        <p>依課程順序將可取得的英文字幕合併為一個 UTF-8 TXT 檔，不含影片或翻譯。</p>
+        <p id="eyebrow" class="eyebrow">雙語課堂 · 課程字幕匯出</p>
+        <h1 id="pageTitle">匯出 Udemy 課程字幕</h1>
+        <p id="pageIntro">依課程順序將可取得的英文字幕合併為一個 UTF-8 TXT 檔，不含影片或翻譯。</p>
         <p><a id="courseLink" target="_blank" rel="noopener noreferrer" hidden>檢視 Udemy 課程 ↗</a></p>
       </header>
       <section aria-labelledby="exportHeading">
         <h2 id="exportHeading">1. 準備 TXT 檔</h2>
-        <p>請保持原本的 Udemy 課程分頁開啟。只有在你按下開始匯出時，才會讀取課程字幕。</p>
+        <p id="exportIntro">請保持原本的 Udemy 課程分頁開啟。只有在你按下開始匯出時，才會讀取課程字幕。</p>
         <div class="actions">
           <button id="start" type="button" disabled>開始匯出</button>
           <button id="cancel" class="secondary" type="button" hidden>取消</button>
@@ -30,10 +30,10 @@
         <p>連結個人 Google 帳戶後，按一下就會匯出字幕並加入筆記本的來源。也可以下載 TXT 後自行上傳。</p>
         <label class="field" for="notebookSelect">目標筆記本
           <select id="notebookSelect">
-            <option value="new">＋ 新增筆記本（以課程名稱命名）</option>
+            <option id="newNotebookOption" value="new">＋ 新增筆記本（以課程名稱命名）</option>
           </select>
         </label>
-        <label class="field" for="uploadMode">上傳方式
+        <label id="uploadModeField" class="field" for="uploadMode">上傳方式
           <select id="uploadMode">
             <option value="lecture" selected>每個影片單元一個來源</option>
             <option value="chapter">每個章節一個來源</option>
@@ -43,12 +43,13 @@
         <div class="actions">
           <button id="upload" type="button" disabled>一鍵上傳至 Gemini Notebook</button>
           <button id="cancelUpload" class="secondary" type="button" hidden>停止上傳</button>
+          <button id="connect" class="secondary" type="button">連結 Google 帳戶並載入筆記本</button>
           <button id="refreshNotebooks" class="secondary" type="button" hidden>重新整理筆記本清單</button>
           <button id="disconnect" class="secondary" type="button" hidden>中斷 Google 連結</button>
         </div>
         <progress id="uploadProgress" aria-label="已上傳的字幕部分" hidden></progress>
         <p id="notebookStatus" role="status" aria-live="polite"></p>
-        <p class="note">Gemini Notebook API 目前為公開預覽，只支援個人 Google 帳戶，且需先開啟過 Gemini Notebook。預設每個有英文字幕的影片單元建立一個來源，依課程順序上傳；Gemini Notebook 每分鐘最多上傳 20 個來源，單元多時需要等候幾分鐘。免費方案每個筆記本最多 50 個來源，單元較多時可改用「每個章節一個來源」。請只上傳你有權使用及上傳的字幕內容。</p>
+        <p id="notebookNote" class="note">Gemini Notebook API 目前為公開預覽，只支援個人 Google 帳戶，且需先開啟過 Gemini Notebook。預設每個有英文字幕的影片單元建立一個來源，依課程順序上傳；Gemini Notebook 每分鐘最多上傳 20 個來源，單元多時需要等候幾分鐘。免費方案每個筆記本最多 50 個來源，單元較多時可改用「每個章節一個來源」。請只上傳你有權使用及上傳的字幕內容。</p>
         <div class="actions">
           <a id="notebook" class="button secondary" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">開啟 Gemini Notebook ↗</a>
         </div>

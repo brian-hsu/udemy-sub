@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>YouTube 快速匯入設定 · 雙語課堂</title>
+    <link rel="stylesheet" href="export.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">雙語課堂 · YouTube 快速匯入</p>
+        <h1>選擇快速匯入的筆記本</h1>
+        <p>在 YouTube 搜尋結果按影片旁的「匯入筆記本」，就會把影片的英文字幕加入這裡選擇的 Gemini Notebook 筆記本。選擇會被記住，之後在搜尋結果頁也能直接切換。</p>
+      </header>
+      <section aria-labelledby="connectHeading">
+        <h2 id="connectHeading">1. 連結 Google 帳戶</h2>
+        <p>需要個人 Google 帳戶，且這個帳戶要先開啟過一次 <a href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">Gemini Notebook ↗</a>。</p>
+        <div class="actions">
+          <button id="connect" type="button">連結 Google 帳戶</button>
+          <button id="disconnect" class="secondary" type="button" hidden>中斷 Google 連結</button>
+        </div>
+        <p id="connectStatus" role="status" aria-live="polite"></p>
+      </section>
+      <section aria-labelledby="targetHeading">
+        <h2 id="targetHeading">2. 選擇筆記本</h2>
+        <label class="field" for="notebookSelect">快速匯入到
+          <select id="notebookSelect" disabled>
+            <option value="new">＋ 新增筆記本</option>
+          </select>
+        </label>
+        <label id="newNameField" class="field" for="newName">新筆記本名稱
+          <input id="newName" type="text" maxlength="200" value="YouTube 字幕">
+        </label>
+        <div class="actions">
+          <button id="save" type="button" disabled>儲存選擇</button>
+        </div>
+        <p id="targetStatus" role="status" aria-live="polite"></p>
+        <p class="note">Gemini Notebook API 目前為公開預覽，免費方案每個筆記本最多 50 個來源。請只上傳你有權使用及上傳的字幕內容。若要使用自己的 OAuth Client ID，請從影片頁的「影片字幕匯出」頁面的進階設定變更。</p>
+      </section>
+    </main>
+    <script type="module" src="notebook-setup.js"></script>
+  </body>
+</html>

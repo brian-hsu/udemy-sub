@@ -3,6 +3,7 @@ import { CACHE_KEY, PROVIDER_NAMES, createTranslator, isAllowedSender } from "./
 import { fetchCaptions, isAllowedCaptionUrl } from "./captions.js";
 import { createChatGPTBridge } from "./chatgpt-bridge.js";
 import { handlePageTranslationMessage, togglePageTranslation } from "./page-translation.js";
+import { createYouTubeImporter } from "./youtube-import.js";
 
 const { SITES, CHATGPT_PROVIDER, CHATGPT_REVISION, PAGE_TRANSLATION_COMMAND, normalizeSiteSettings, normalizeCaption, siteFromUrl } = UdemyDual;
 const chatgpt = createChatGPTBridge(resetChatGPT);
@@ -86,6 +87,8 @@ async function accountMessage(action, message) {
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === PAGE_TRANSLATION_COMMAND) void togglePageTranslation(tab);
 });
+
+chrome.runtime.onMessage.addListener(createYouTubeImporter().onMessage);
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (["SET_PAGE_TRANSLATION", "PAGE_TRANSLATION_STATUS", "TRANSLATE_PAGE_PARAGRAPH", "TRANSLATE_PAGE_BATCH",

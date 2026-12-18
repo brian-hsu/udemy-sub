@@ -90,6 +90,22 @@
     }
   }
 
+  // A YouTube video page (watch, Shorts or live) for the transcript export; youtu.be and embeds are not tabs to read.
+  function youtubeVideoFromUrl(value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+      const { domain } = SITES.youtube;
+      if (url.hostname !== domain && !url.hostname.endsWith(`.${domain}`)) return null;
+      const [, route, segment] = url.pathname.split("/");
+      const id = route === "watch" ? url.searchParams.get("v") : ["shorts", "live"].includes(route) ? segment : null;
+      if (!/^[\w-]{6,64}$/.test(id || "")) return null;
+      return { id, url: `https://www.youtube.com/watch?v=${id}` };
+    } catch {
+      return null;
+    }
+  }
+
   function normalizeSiteSettings(site, value) {
     const profile = SITES[site];
     const settings = normalizeSettings(value, profile?.minBottomOffset);
@@ -132,6 +148,6 @@
   root.UdemyDual = Object.freeze({ SITES, TRANSLATION_PROVIDERS, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR,
     LOCAL_MODEL_REVISION, CHATGPT_PROVIDER, CHATGPT_REVISION, DEFAULT_SETTINGS, siteFromUrl, normalizeSettings,
     normalizeSiteSettings, normalizeCaption, applySubtitleStyle, subtitleBackground, isWebPageUrl, udemyCourseFromUrl,
-    PAGE_TRANSLATION_COMMAND, PAGE_TRANSLATION_MAX_TEXT, PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY,
+    youtubeVideoFromUrl, PAGE_TRANSLATION_COMMAND, PAGE_TRANSLATION_MAX_TEXT, PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY,
     pageTranslationQuerySize, HOVER_TRANSLATION_SETTING });
 })(globalThis);
