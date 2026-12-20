@@ -86,9 +86,22 @@ test("asks before uploading a video the notebook already has, and uploads when f
   const first = await importer.importVideo({ videoId: "aircAruvnKk" }, tab);
   assert.equal(first.code, "DUPLICATE");
   assert.equal(notebook.uploads.length, 0);
-  const second = await importer.importVideo({ videoId: "aircAruvnKk", force: true }, tab);
+  const second = await importer.importVideo({ videoId: "aircAruvnKk", duplicateTarget: first.duplicateTarget }, tab);
   assert.equal(second.ok, true);
   assert.equal(notebook.uploads.length, 1);
+});
+
+test("player imports refuse a stale video or a notebook the viewer did not confirm", async () => {
+  const { chromeApi, calls } = fakeChrome({ stored: saved });
+  const notebook = fakeNotebook();
+  const importer = createYouTubeImporter({ chromeApi, notebook });
+  const request = { videoId: "aircAruvnKk", fromPlayer: true, targetName: "notebooks/old" };
+  const watchTab = { ...tab, url: "https://www.youtube.com/watch?v=aircAruvnKk" };
+  assert.equal((await importer.importVideo(request, watchTab)).code, "TARGET_CHANGED");
+  assert.equal((await importer.importVideo({ ...request, targetName: NOTEBOOK, videoId: "other123" }, watchTab)).ok, false);
+  assert.equal(calls.asked, 0);
+  assert.deepEqual(calls.created, []);
+  assert.deepEqual(notebook.uploads, []);
 });
 
 test("a video without English captions is reported and its tab closed", async () => {

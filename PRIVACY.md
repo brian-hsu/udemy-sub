@@ -13,8 +13,8 @@
 | ChatGPT 訂閱翻譯 | 選用的本機助手連線到 `auth.openai.com` 授權，並以帳號權杖呼叫 `api.openai.com` 查詢模型及傳送字幕文字與翻譯指示。 |
 | Chrome 本機字幕翻譯 | Chrome 下載模型後，在裝置上翻譯字幕文字。 |
 | Udemy 課程字幕匯出 | 只有按下「開始匯出」或「一鍵上傳至 Gemini Notebook」時才會讀取：由原課程分頁透過既有 Udemy 登入狀態查詢章節與字幕，下載字幕檔時不附上登入憑證。TXT 在裝置上產生，不會傳送至翻譯服務。 |
-| YouTube 影片字幕匯出 | 只有按下「開始匯出」、「一鍵上傳至 Gemini Notebook」或搜尋結果的「匯入筆記本」時才會讀取。從搜尋結果匯入時，會在背景開啟該影片的靜音分頁讀取字幕，讀完即關閉。讀取方式：由原影片分頁讀取播放器已提供的英文字幕軌；若 YouTube 不直接提供，會暫時開啟播放器的英文字幕取得字幕，完成後還原原本的字幕設定。TXT 在裝置上產生，不會傳送至翻譯服務。 |
-| 一鍵上傳至 Gemini Notebook | 只有按下「一鍵上傳」、「連結 Google 帳戶」、搜尋結果的「匯入筆記本」，或開啟搜尋結果頁的快速匯入面板（讀取筆記本清單）時，才會透過 `accounts.google.com` 以 OAuth 取得僅限 Gemini Notebook 的存取權杖，並以該權杖呼叫 `notebook.googleapis.com` 讀取筆記本與來源清單、建立筆記本及上傳課程或影片字幕 TXT。字幕會成為你 Google 帳戶中筆記本的來源，由 Google 依其規範處理。中斷連結時會向 `oauth2.googleapis.com` 撤銷權杖。 |
+| YouTube 影片字幕匯出 | 只有按下「開始匯出」、「一鍵上傳至 Gemini Notebook」、播放器面板的「匯入英文字幕」或搜尋結果的「匯入筆記本」時才會讀取。從搜尋結果匯入時，會在背景開啟該影片的靜音分頁讀取字幕，讀完即關閉；從播放器匯入時直接讀取目前分頁。若 YouTube 不直接提供英文字幕軌，會暫時開啟播放器的英文字幕取得字幕，完成後還原原本的字幕設定。TXT 在裝置上產生，不會傳送至翻譯服務。 |
+| 一鍵上傳至 Gemini Notebook | 執行字幕上傳、連結 Google 帳戶，或在快速匯入設定頁與搜尋結果頁載入筆記本清單時，會透過 `accounts.google.com` 以 OAuth 取得僅限 Gemini Notebook 的存取權杖，並以該權杖呼叫 `notebook.googleapis.com` 讀取筆記本與來源清單、建立筆記本及上傳課程或影片字幕 TXT。字幕會成為你 Google 帳戶中筆記本的來源，由 Google 依其規範處理。中斷連結時會向 `oauth2.googleapis.com` 撤銷權杖。 |
 
 Google、MyMemory 和 Microsoft 的翻譯請求不附上瀏覽器憑證或來源頁面的 referrer。服務仍會收到來源 IP 等一般連線資訊，並依各自的規範處理資料。[Google 隱私權政策](https://policies.google.com/privacy) · [MyMemory 服務條款](https://mymemory.translated.net/doc/terms_conditions.php) · [Microsoft 隱私權聲明](https://privacy.microsoft.com/privacystatement) · [OpenAI 隱私權政策](https://openai.com/policies/privacy-policy/)
 

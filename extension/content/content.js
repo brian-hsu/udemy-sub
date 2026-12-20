@@ -107,7 +107,14 @@
     placementButton.type = "button";
     placementButton.className = "ytp-button";
     placementButton.setAttribute("aria-label", "下方顯示字幕");
-    placementButton.style.cssText = "width: 52px; min-width: 52px; padding: 0 4px; font-size: 12px; font-weight: 600;";
+    placementButton.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:52px;min-width:52px;padding:0;";
+    placementButton.innerHTML = `<svg viewBox="0 0 32 24" aria-hidden="true" focusable="false"
+      style="width:32px;height:24px;padding:0;pointer-events:none"
+      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="4.5" width="17" height="15" rx="2.5"/>
+      <path d="M6.5 10h2m3 0h4m-9 4h9"/>
+      <path data-arrow d="M26 6v12m-3-3 3 3 3-3"/>
+    </svg>`;
     placementButton.addEventListener("click", async (event) => {
       event.stopPropagation();
       try {
@@ -130,9 +137,9 @@
   function applyYouTubePlacement(value) {
     youtubeSubtitlesBelow = value === true;
     placementButton.setAttribute("aria-pressed", String(youtubeSubtitlesBelow));
-    placementButton.textContent = youtubeSubtitlesBelow ? "字幕↓" : "字幕↑";
+    placementButton.querySelector("[data-arrow]").setAttribute("transform", youtubeSubtitlesBelow ? "rotate(180 26 12)" : "");
     placementButton.title = youtubeSubtitlesBelow ? "雙字幕移回播放器" : "雙字幕移至影片下方";
-    placementButton.style.color = youtubeSubtitlesBelow ? "#ffe566" : "";
+    placementButton.style.color = youtubeSubtitlesBelow ? "#ffe566" : "#9eeaff";
     syncYouTubePlacementControl();
     positionOverlay();
   }

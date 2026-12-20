@@ -1,10 +1,8 @@
 (() => {
   "use strict";
 
-  // YouTube search results: an "import to notebook" button on each video and a small panel that shows and
-  // switches the remembered Gemini Notebook notebook. The service worker reads the captions and uploads.
-  if (window.top !== window || globalThis.__dualClassroomSearchImport) return;
-  globalThis.__dualClassroomSearchImport = true;
+  if (window.top !== window || globalThis.__dualClassroomNotebookImport) return;
+  globalThis.__dualClassroomNotebookImport = true;
 
   const { youtubeVideoFromUrl } = globalThis.UdemyDual;
   const TARGET_KEY = "geminiNotebookYouTubeTarget";
@@ -14,6 +12,7 @@
   const states = new Map();
   const buttons = new Map();
   let panel;
+  let playerControl;
   let scanTimer = 0;
   let notebooksLoaded = false;
 
@@ -153,7 +152,134 @@
     }
   }
 
-  // ---- Result buttons -------------------------------------------------------------------------------------
+  function createPlayerControl() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ytp-button";
+    button.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:52px;min-width:52px;padding:0;color:#e8b6ff;";
+    button.innerHTML = `<svg viewBox="0 0 32 24" aria-hidden="true" focusable="false"
+      style="width:32px;height:24px;padding:0;pointer-events:none"
+      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 6.5V4H7a2.5 2.5 0 0 0-2.5 2.5v11A2.5 2.5 0 0 0 7 20h12v-2.5M8.5 4v16m3.5-11h3m-3 4h2"/>
+      <circle cx="24" cy="12" r="5.5"/>
+      <path d="M24 9.5v5m-2.5-2.5h5"/>
+    </svg>`;
+    button.title = "加入 Gemini Notebook";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-expanded", "false");
+
+    const host = document.createElement("dual-classroom-player-notebook");
+    host.hidden = true;
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `
+      <style>${STYLE}
+        :host {
+          position: absolute; z-index: 80; right: 12px; bottom: 72px; width: max-content; max-width: min(300px, calc(100% - 24px));
+          box-sizing: border-box; padding: 12px; border-radius: 12px; color: #fff; background: #212121;
+          font: 13px/1.4 Roboto, Arial, "Noto Sans TC", sans-serif;
+        }
+        :host([hidden]) { display: none; }
+        button { --fg: #fff; --bg: rgba(255, 255, 255, .14); --hover: rgba(255, 255, 255, .24); }
+        .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+        p { margin: 0 0 8px; overflow-wrap: anywhere; }
+        [role="status"]:empty { display: none; }
+      </style>
+      <section aria-label="加入 Gemini Notebook" tabindex="-1">
+        <p class="target"></p>
+        <p role="status"></p>
+        <div class="actions">
+          <button type="button" class="upload" disabled>匯入英文字幕</button>
+          <button type="button" class="setup" disabled>連結 Google 帳戶</button>
+        </div>
+      </section>`;
+    const targetText = root.querySelector(".target");
+    const status = root.querySelector('[role="status"]');
+    const upload = root.querySelector(".upload");
+    const setup = root.querySelector(".setup");
+    const control = { button, host, videoId: "", target: null, close, render, refreshTarget: refresh };
+    let pendingTarget;
+
+    function close(restoreFocus = false) {
+      pendingTarget = undefined;
+      host.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      if (restoreFocus) button.focus();
+    }
+
+    function render() {
+      const entry = states.get(control.videoId);
+      const duplicate = control.target && entry?.duplicateTarget === control.target.name;
+      upload.disabled = !control.target || entry?.state === "running";
+      upload.textContent = duplicate ? "仍要上傳" : "匯入英文字幕";
+      status.textContent = entry?.duplicateTarget && !duplicate ? "" : entry?.text || entry?.message || "";
+    }
+
+    async function refresh() {
+      control.target = null;
+      setup.disabled = true;
+      targetText.textContent = "正在確認 Google 連結狀態…";
+      render();
+      const request = pendingTarget = send({ type: "YT_NOTEBOOK_STATE" });
+      const result = await request;
+      if (pendingTarget !== request) return;
+      const connected = result?.connected === true;
+      control.target = connected ? result.target : null;
+      targetText.textContent = control.target ? `匯入到「${control.target.displayName}」` : result?.message
+        || (connected ? "Google 帳戶已連結，請選擇要記住的筆記本。" : "尚未連結 Google 帳戶。連結後可選擇並記住筆記本。");
+      setup.textContent = control.target ? "切換筆記本" : connected ? "選擇筆記本" : "連結 Google 帳戶";
+      setup.disabled = result?.ok === false;
+      render();
+    }
+
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      if (!host.hidden) close();
+      else {
+        host.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        root.querySelector("section").focus();
+        void refresh();
+      }
+    });
+    host.addEventListener("click", event => event.stopPropagation());
+    host.addEventListener("keydown", event => {
+      if (event.key === "Escape") close(true);
+      event.stopPropagation();
+    });
+    upload.addEventListener("click", () => {
+      const videoId = youtubeVideoFromUrl(location.href)?.id;
+      if (videoId === control.videoId && control.target) {
+        void importVideo(videoId, { fromPlayer: true, targetName: control.target.name });
+      }
+    });
+    setup.addEventListener("click", async () => {
+      const result = await send({ type: "YT_NOTEBOOK_SETUP" });
+      if (!result?.ok) status.textContent = result?.message || "無法開啟設定，請稍後再試。";
+    });
+    return control;
+  }
+
+  function syncPlayer() {
+    const videoId = location.pathname === "/watch" && youtubeVideoFromUrl(location.href)?.id;
+    const player = videoId && document.querySelector("#movie_player");
+    const controls = player && player.querySelector(".ytp-chrome-controls .ytp-right-controls");
+    if (!controls) {
+      playerControl?.close();
+      playerControl?.host.remove();
+      playerControl?.button.remove();
+      return;
+    }
+    playerControl ||= createPlayerControl();
+    const { button, host } = playerControl;
+    if (button.parentElement !== controls) controls.prepend(button);
+    if (host.parentElement !== player) player.append(host);
+    if (playerControl.videoId !== videoId) {
+      playerControl.close();
+      playerControl.videoId = videoId;
+    }
+  }
+
+  // ---- Import state shared by search and player controls ----------------------------------------------------
   function label({ state, text } = {}) {
     if (state === "running") return text || "匯入中…";
     if (state === "done") return "✓ 已匯入筆記本";
@@ -164,6 +290,7 @@
 
   function render(videoId) {
     const entry = states.get(videoId);
+    if (playerControl?.videoId === videoId && !playerControl.host.hidden) playerControl.render();
     for (const [button, id] of buttons) {
       if (id !== videoId) continue;
       button.textContent = label(entry);
@@ -173,18 +300,19 @@
     }
   }
 
-  async function importVideo(videoId) {
+  async function importVideo(videoId, options) {
     const previous = states.get(videoId);
     if (previous?.state === "running") return;
-    const force = previous?.state === "duplicate";
     states.set(videoId, { state: "running", text: "排入佇列…" });
     render(videoId);
-    const result = await send({ type: "YT_IMPORT", videoId, force });
+    const result = await send({ type: "YT_IMPORT", videoId, duplicateTarget: previous?.duplicateTarget, ...options });
     const state = result?.ok ? "done" : result?.code === "DUPLICATE" ? "duplicate" : result?.code === "SETUP" ? "" : "error";
-    states.set(videoId, { state, message: result?.message });
+    states.set(videoId, { state, message: result?.message, duplicateTarget: result?.duplicateTarget });
     render(videoId);
     if (panel && result?.message) panel.status.textContent = result.message;
     if (result?.code === "SETUP" || result?.code === "SIGNED_OUT") void refreshTarget();
+    if (options?.fromPlayer && ["SETUP", "SIGNED_OUT", "TARGET_CHANGED"].includes(result?.code)
+      && playerControl?.videoId === videoId && !playerControl.host.hidden) void playerControl.refreshTarget();
   }
 
   function attach(renderer) {
@@ -221,6 +349,8 @@
 
   function scan() {
     scanTimer = 0;
+    syncPlayer();
+    for (const [button] of buttons) if (!button.isConnected) buttons.delete(button);
     if (!isResultsPage()) {
       panel?.host.remove();
       return;
@@ -229,7 +359,6 @@
       panel = createPanel();
       void refreshTarget();
     } else if (!panel.host.isConnected) document.documentElement.append(panel.host);
-    for (const [button] of buttons) if (!button.isConnected) buttons.delete(button);
     document.querySelectorAll(RESULT).forEach(attach);
   }
 
@@ -248,8 +377,19 @@
   });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes[TARGET_KEY] || changes[TARGET_TITLE_KEY])) void refreshTarget();
+    if (area !== "local") return;
+    if (changes[TARGET_KEY] || changes[TARGET_TITLE_KEY]) void refreshTarget();
+    if (playerControl && !playerControl.host.hidden
+      && (changes[TARGET_KEY] || changes[TARGET_TITLE_KEY] || changes.geminiNotebookConnected)) {
+      void playerControl.refreshTarget();
+    }
   });
+  document.addEventListener("click", event => {
+    if (playerControl && !playerControl.host.hidden
+      && !event.composedPath().includes(playerControl.button) && !event.composedPath().includes(playerControl.host)) {
+      playerControl.close();
+    }
+  }, true);
 
   new MutationObserver(schedule).observe(document, { childList: true, subtree: true });
   document.addEventListener("yt-navigate-finish", schedule);

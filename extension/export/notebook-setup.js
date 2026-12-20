@@ -46,8 +46,8 @@ async function loadNotebooks() {
   syncNewName();
   setConnected(true);
   const current = notebooks.find(item => item.name === saved);
-  show(connectStatus, `已連結，載入 ${notebooks.length} 個筆記本。`);
-  if (current) show(targetStatus, `目前快速匯入到「${current.displayName}」。`);
+  show(connectStatus, `已連結 Google 帳戶，載入 ${notebooks.length} 個筆記本。`);
+  show(targetStatus, current ? `目前快速匯入到「${current.displayName}」。` : "請選擇筆記本並儲存，下次匯入會自動選用。");
 }
 
 connect.addEventListener("click", async () => {
@@ -107,7 +107,7 @@ save.addEventListener("click", async () => {
     }
     if (!isNotebookName(name)) throw new Error("請選擇有效的筆記本。");
     await chrome.storage.local.set({ [YOUTUBE_TARGET_KEY]: name, [YOUTUBE_TARGET_TITLE_KEY]: displayName.slice(0, 200) });
-    show(targetStatus, `已儲存。YouTube 搜尋結果的「匯入筆記本」會加入「${displayName}」，可以關閉這個分頁。`);
+    show(targetStatus, `已儲存。從 YouTube 快速匯入的字幕會加入「${displayName}」。可以關閉這個分頁。`);
   } catch (error) {
     show(targetStatus, error?.message || "無法儲存選擇，請稍後再試。", "error");
   } finally {

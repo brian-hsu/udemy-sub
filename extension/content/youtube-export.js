@@ -7,7 +7,7 @@
   const PROTOCOL = "dual-classroom-youtube-timeline";
   const MAX_RAW = 8 * 1024 * 1024;
   const STATUSES = ["ok", "missing", "failed", "unavailable", "busy"];
-  // The export page and the service worker (one-click import from search results) may ask.
+  // The export page and the service worker handling quick imports may ask.
   const askers = [chrome.runtime.getURL("export/export.html"), chrome.runtime.getURL("background/service-worker.js")];
   const pending = new Map();
 
