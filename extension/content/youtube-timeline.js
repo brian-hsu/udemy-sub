@@ -4,7 +4,6 @@
   const PROTOCOL = "dual-classroom-youtube-timeline";
   const MAX_BODY = 2 * 1024 * 1024;
   const MAX_EVENTS = 20000;
-  const ENGLISH = /^en(?:[-_]|$)/i;
   const VIDEO_ID = /^[\w-]{1,64}$/;
   const ACTIVE_REEL = 'ytd-reel-video-renderer[is-active]:not([is-active="false"]), ytd-reel-video-renderer[active]:not([active="false"])';
 
@@ -95,5 +94,5 @@
     return first;
   }
 
-  root.UdemyYouTube = Object.freeze({ PROTOCOL, ENGLISH, VIDEO_ID, videoId, activeShortsPlayer, parseTimedText, cueIndex });
+  root.UdemyYouTube = Object.freeze({ PROTOCOL, VIDEO_ID, videoId, activeShortsPlayer, parseTimedText, cueIndex });
 })(globalThis);

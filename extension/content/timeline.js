@@ -71,14 +71,12 @@
     for (const element of Array.from(video?.querySelectorAll?.("track[src]") || [])) {
       const kind = String(element.kind || element.getAttribute?.("kind") || "subtitles");
       if (!["subtitles", "captions"].includes(kind)) continue;
-      const language = String(element.srclang || element.getAttribute?.("srclang") || "");
-      if (language && !/^en(?:[-_]|$)/i.test(language)) continue;
-      const english = root.UdemyCaption.isEnglishTrack({ language, label: element.label || "" });
-      if (isCaptionUrl(element.src)) {
-        candidates.push({ url: element.src, language: english ? "en" : "unknown", source: "track" });
-      }
+      const tag = element.srclang || element.getAttribute?.("srclang") || "";
+      const language = root.UdemyCaption.trackLanguage({ language: tag, label: element.label });
+      if (tag && !language) continue;
+      if (isCaptionUrl(element.src)) candidates.push({ url: element.src, language: language || "unknown", source: "track" });
     }
-    candidates.sort((a, b) => (b.language === "en") - (a.language === "en"));
+    candidates.sort((a, b) => (a.language === "unknown") - (b.language === "unknown"));
     let resources = [];
     try { resources = performanceObject?.getEntriesByType?.("resource") || []; } catch (_) {}
     for (const entry of Array.from(resources).sort((a, b) => (b.startTime || 0) - (a.startTime || 0))) {

@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER,
+  const { DEFAULT_SETTINGS, SITES, LOCAL_PROVIDER, CAPTION_LANGUAGES,
     CHATGPT_PROVIDER, PAGE_TRANSLATION_COMMAND, HOVER_TRANSLATION_SETTING, PAGE_TRANSLATION_FONT_SIZE,
     normalizePageTranslationFontSize, normalizeSiteSettings,
     siteFromUrl, isWebPageUrl, udemyCourseFromUrl, youtubeVideoFromUrl } = globalThis.UdemyDual;
@@ -17,6 +17,7 @@
   let refreshing = false;
   let lastStatus = null;
   let localModelState = "checking";
+  let localModelLanguage = "en";
   let localModelProgress = null;
   let downloadingLocalModel = false;
   const WELCOME_KEY = "chatgptWelcomeSeen";
@@ -63,19 +64,20 @@
     const status = byId("localModelStatus");
     const button = byId("downloadLocalModel");
     button.hidden = downloadingLocalModel || !["downloadable", "downloading", "error"].includes(localModelState);
+    const pair = `${CAPTION_LANGUAGES[localModelLanguage]} → 繁中`;
     if (downloadingLocalModel || localModelState === "preparing") {
-      status.textContent = localModelProgress === null ? "正在準備英翻繁中模型…"
-        : `正在下載英翻繁中模型 ${localModelProgress}%`;
+      status.textContent = localModelProgress === null ? `正在準備${pair}模型…`
+        : `正在下載${pair}模型 ${localModelProgress}%`;
     } else {
       status.textContent = {
-        available: "英翻繁中模型已就緒，可離線翻譯。",
-        downloadable: "請下載英翻繁中模型，或啟用已下載的模型。",
+        available: `${pair}模型已就緒，可離線翻譯。`,
+        downloadable: `請下載${pair}模型，或啟用已下載的模型。`,
         downloading: "模型仍在下載，可重新連接並查看進度。",
-        unavailable: "此瀏覽器目前無法使用 Chrome 本機翻譯。",
+        unavailable: `此瀏覽器目前無法使用 Chrome 本機翻譯（${pair}）。`,
         error: "模型準備失敗，請重試或切換來源。",
         "open-site": `請在 ${SITES[selectedSite].name} 影片分頁開啟擴充功能設定，再下載模型。`,
         "reload-tab": "請重新整理影片分頁，再開啟擴充功能設定。",
-      }[localModelState] || "正在檢查英翻繁中模型…";
+      }[localModelState] || "正在檢查本機翻譯模型…";
     }
   }
 
@@ -92,6 +94,7 @@
       const result = await chrome.tabs.sendMessage(tabId, { type: "GET_LOCAL_MODEL_STATUS" }, { frameId: 0 }).catch(() => null);
       if (tabId !== getLocalModelTab()) return;
       localModelState = result?.state ?? "reload-tab";
+      localModelLanguage = result?.language ?? "en";
       localModelProgress = result?.progress ?? null;
     }
     renderLocalModel();
@@ -107,6 +110,7 @@
       // Create the translator on the video site using the download button's user gesture.
       const result = await chrome.tabs.sendMessage(tabId, { type: "DOWNLOAD_LOCAL_MODEL" }, { frameId: 0 });
       localModelState = result?.ok ? "available" : "error";
+      localModelLanguage = result?.language ?? localModelLanguage;
     } catch {
       localModelState = "reload-tab";
     } finally {
@@ -191,9 +195,9 @@
     byId("site").value = selectedSite;
     byId("enable-title").textContent = `${name} 雙語字幕`;
     byId("siteHelp").textContent = {
-      udemy: "在 Udemy 播放器的 CC 選單選擇英文或 English [Auto] 字幕。",
-      youtube: "在 YouTube 播放器開啟 CC，再從設定選單選擇英文或英文（自動產生）。",
-      appleTv: "在 tv.apple.com 播放影片，從播放器的字幕選單選擇英文或英文（CC／SDH）。",
+      udemy: "在 Udemy 播放器的 CC 選單選擇英文、日文或韓文字幕。",
+      youtube: "在 YouTube 播放器開啟 CC，再從設定選單選擇英文、日文或韓文字幕。",
+      appleTv: "在 tv.apple.com 播放影片，從播放器的字幕選單選擇英文、日文或韓文字幕。",
     }[selectedSite];
     byId("translationProvider").value = settings.translationProvider;
     renderLocalModel();
@@ -345,8 +349,9 @@
       const status = await chrome.tabs.sendMessage(tab.id, { type: "GET_STATUS" });
       if (site !== selectedSite) return;
       if (status?.site !== site || typeof status.message !== "string") throw new Error("NO_STATUS");
+      if (!downloadingLocalModel && status.language && status.language !== localModelLanguage) void refreshLocalModel();
       lastStatus = {
-        message: status.message || (status.videoFound ? "等待英文字幕出現…" : `請開啟 ${name} 影片。`),
+        message: status.message || (status.videoFound ? "等待原文字幕出現…" : `請開啟 ${name} 影片。`),
         kind: status.state === "ready" ? "ready" : status.state === "error" ? "error" : "waiting",
       };
       if (status.state === "ready" && status.prefetch) {
@@ -355,7 +360,7 @@
           : status.prefetch.loading ? "雙字幕已同步 · 正在讀取後續字幕…" : "雙字幕已同步 · 逐句翻譯中";
       }
     } catch {
-      if (site === selectedSite) lastStatus = { message: `請重新整理 ${name} 影片頁面，再開啟英文字幕。`, kind: "waiting" };
+      if (site === selectedSite) lastStatus = { message: `請重新整理 ${name} 影片頁面，再開啟字幕。`, kind: "waiting" };
     } finally {
       refreshing = false;
       renderStatus();

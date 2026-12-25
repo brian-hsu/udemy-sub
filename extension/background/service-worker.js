@@ -14,7 +14,7 @@ const sites = Object.entries(SITES).map(([id, config]) => {
     createTranslator({ storage: chrome.storage.session, provider, cachePrefix, ...queueLimits })]));
   translators[CHATGPT_PROVIDER] = createTranslator({
     provider: CHATGPT_PROVIDER, cachePrefix, minInterval: 150,
-    runBatch: (texts, signal) => chatgpt.call("translate", { texts }, signal),
+    runBatch: (texts, signal, language) => chatgpt.call("translate", { texts, language }, signal),
   });
   return { id, ...config, translators, revision: 0, enabled: false, provider: null };
 });
@@ -127,7 +127,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (isTranslation && !translator) {
       return { ok: false, code: "LOCAL_ONLY", error: "Chrome 本機翻譯在影片分頁執行。" };
     }
-    if (message.type === "TRANSLATE") return translator.translate(message.text);
+    if (message.type === "TRANSLATE") return translator.translate(message.text, { language: message.language });
     if (message.type === "LOAD_CAPTIONS") {
       if (!enabled) return { ok: false, code: "DISABLED", error: "雙字幕已關閉。" };
       if (site.id !== "udemy" || !isAllowedCaptionUrl(message.url)) return { ok: false, code: "INVALID_CAPTION_URL", error: "無法讀取這個字幕來源。" };
@@ -150,7 +150,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       }
       const texts = [...new Set(message.texts.map(normalizeCaption))];
       const results = await Promise.all(texts.map(async (source) => {
-        const result = await translator.translate(source, { priority: "prefetch", owner });
+        const result = await translator.translate(source, { priority: "prefetch", owner, language: message.language });
         return { source, ...result };
       }));
       return {

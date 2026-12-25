@@ -67,7 +67,7 @@ test("ChatGPT plan requests use the account OAuth token, and pause after a subsc
     },
   });
   const { signal } = new AbortController();
-  await assert.rejects(plan.translate(["Hello"], signal), { code: "PLAN_USAGE_LIMIT" });
+  await assert.rejects(plan.translate(["こんにちは"], signal, "ja"), { code: "PLAN_USAGE_LIMIT" });
   await assert.rejects(plan.translate(["Again"], signal), { code: "PLAN_USAGE_LIMIT" });
   assert.equal(calls.length, 2);
   assert.equal((await plan.status()).issue, "PLAN_USAGE_LIMIT");
@@ -76,8 +76,10 @@ test("ChatGPT plan requests use the account OAuth token, and pause after a subsc
   assert.equal(options.headers.Authorization, "Bearer test-oauth-token");
   const request = JSON.parse(options.body);
   assert.deepEqual([request.model, request.store, request.stream], ["trial-model", false, true]);
-  assert.deepEqual(JSON.parse(request.input[0].content), [{ id: 0, text: "Hello" }]);
+  assert.match(request.instructions, /Japanese subtitle texts into idiomatic Traditional Chinese/);
+  assert.deepEqual(JSON.parse(request.input[0].content), [{ id: 0, text: "こんにちは" }]);
   plan.resumeUsage();
-  await assert.rejects(plan.translate(["Third"], signal), { code: "PLAN_USAGE_LIMIT" });
+  await assert.rejects(plan.translate(["안녕하세요"], signal, "ko"), { code: "PLAN_USAGE_LIMIT" });
+  assert.match(JSON.parse(calls[2][1].body).instructions, /Korean subtitle texts into idiomatic Traditional Chinese/);
   assert.equal(calls.length, 3);
 });

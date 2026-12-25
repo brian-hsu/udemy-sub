@@ -79,12 +79,14 @@ test("timeline matching requires the visible text near the current playback time
   assert(!timelineMatches(cues, "Hello world", 20, 999));
 });
 
-test("caption candidates prioritize English tracks, reject known foreign tracks and deduplicate recent resources", () => {
+test("caption candidates prioritize supported tracks, reject unsupported languages and deduplicate recent resources", () => {
   const english = "https://vtt-a.udemycdn.com/english.vtt?token=private";
   const newer = "https://vtt-b.udemycdn.com/new.vtt";
   const video = { querySelectorAll: () => [
     { src: "https://vtt-a.udemycdn.com/fr.vtt", srclang: "fr", label: "English", kind: "subtitles" },
     { src: english, srclang: "en-US", kind: "captions" },
+    { src: "https://vtt-a.udemycdn.com/ja.vtt", srclang: "ja-JP" },
+    { src: "https://vtt-a.udemycdn.com/ko.vtt", label: "한국어" },
     { src: "https://vtt-a.udemycdn.com/chapters.vtt", srclang: "en", kind: "chapters" },
   ] };
   const performance = { getEntriesByType: () => [
@@ -94,10 +96,10 @@ test("caption candidates prioritize English tracks, reject known foreign tracks 
     { name: newer, startTime: 3 },
   ] };
   const found = getCaptionCandidates(video, performance);
-  assert.equal(found.length, 3);
+  assert.equal(found.length, 5);
   assert.deepEqual(found[0], { url: english, language: "en", source: "track" });
-  assert.equal(found[1].url, newer);
-  assert.equal(found[1].language, "unknown");
+  assert.deepEqual(found.map(candidate => candidate.language), ["en", "ja", "ko", "unknown", "unknown"]);
+  assert.equal(found[3].url, newer);
   assert(!found.some(candidate => candidate.url.includes("fr.vtt")));
   assert.equal(getCaptionCandidates(null, { getEntriesByType: () => Array.from({ length: 30 }, (_, i) => ({ name: `https://vtt-a.udemycdn.com/${i}.vtt`, startTime: i })) }).length, 12);
   assert.deepEqual(getCaptionCandidates(null, { getEntriesByType: () => { throw new Error("unavailable"); } }), []);

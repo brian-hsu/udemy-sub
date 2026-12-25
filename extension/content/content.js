@@ -3,8 +3,10 @@
 
   if (globalThis.__udemyDualContent) return;
   const { SITES, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR, LOCAL_MODEL_REVISION,
-    CHATGPT_PROVIDER, CHATGPT_REVISION, siteFromUrl, normalizeSiteSettings, normalizeCaption } = globalThis.UdemyDual;
-  const { chooseEnglishTrack, cueText, pictureRect, upcomingTexts } = globalThis.UdemyCaption;
+    CHATGPT_PROVIDER, CHATGPT_REVISION, siteFromUrl, normalizeSiteSettings, normalizeCaption, CAPTION_LANGUAGES, captionLanguage } = globalThis.UdemyDual;
+  const { chooseCaptionTrack, trackLanguage, cueText, pictureRect, upcomingTexts } = globalThis.UdemyCaption;
+  const SELECT_CAPTIONS = "請在播放器的字幕選單選擇英文、日文或韓文。";
+  const WAIT_FOR_CAPTIONS = `等待下一句字幕。${SELECT_CAPTIONS}`;
   const { parseVtt, timelineMatches, getCaptionCandidates } = globalThis.UdemyTimeline;
   const site = siteFromUrl(location.href) || (globalThis.chrome?.runtime?.id === "local-demo" ? "udemy" : null);
   if (!site) return;
@@ -29,11 +31,12 @@
   let track = null;
   let previousTrackMode = null;
   let currentText = "";
+  let language = "en";
   let currentTranslation = "";
   let generation = 0;
   let source = "none";
   let state = "waiting";
-  let message = `開啟 ${name} 影片，並選擇英文 CC 字幕。`;
+  let message = `開啟 ${name} 影片。${SELECT_CAPTIONS}`;
   let lastUrl = location.href;
   let lastVideoScan = 0;
   let disposed = false;
@@ -46,8 +49,7 @@
   let settingsRevision = 0;
   let cacheEpoch = 0;
   let localSession = null;
-  let localModelDownload = null;
-  let localModelProgress = null;
+  const localModelDownloads = new Map();
   const translated = new Map();
   const inFlight = new Map();
   const hiddenNative = new Map();
@@ -306,16 +308,21 @@
       return nativeSnapshot.cues;
     }
     if (isYouTube) {
-      const cues = readYouTubeTimeline();
-      prefetchMode = cues ? "youtube" : "none";
-      return cues;
+      const timeline = readYouTubeTimeline();
+      if (timeline?.language === language) {
+        prefetchMode = "youtube";
+        return timeline.cues;
+      }
+      prefetchMode = "none";
+      return null;
     }
     if (isAppleTV) {
       prefetchMode = "none";
       return null;
     }
     if (currentText) {
-      selectedVtt = [...vttSources.values()].find(cues => timelineMatches(cues, currentText, video.currentTime)) || null;
+      selectedVtt = [...vttSources.values()].find(candidate => (candidate.language === language || candidate.language === "unknown")
+        && timelineMatches(candidate.cues, currentText, video.currentTime))?.cues || null;
     }
     prefetchMode = selectedVtt ? "vtt" : "none";
     return selectedVtt;
@@ -327,7 +334,7 @@
       getEntriesByType: () => [...performance.getEntriesByType("resource"), ...observedResources],
     });
     const candidate = candidates.find(item => !vttSources.has(item.url) && (sourceAttempts.get(item.url) || 0) < Date.now()
-      && (currentText || (item.source === "track" && item.language === "en")));
+      && (item.language === language || (currentText && item.language === "unknown")));
     if (!candidate) return;
     discoveryLoading = true;
     discoveryAfter = Date.now() + 1500;
@@ -339,9 +346,9 @@
       if (epoch !== prefetchEpoch || disposed || !settings.enabled) return;
       const cues = result?.ok ? parseVtt(result.vtt) : [];
       if (cues.length) {
-        vttSources.set(candidate.url, cues);
+        vttSources.set(candidate.url, { language: candidate.language, cues });
         if (vttSources.size > 6) vttSources.delete(vttSources.keys().next().value);
-        if (!currentText && candidate.source === "track" && candidate.language === "en") selectedVtt = cues;
+        if (!currentText && candidate.language === language) selectedVtt = cues;
       }
     } catch (_) {
     } finally {
@@ -398,7 +405,7 @@
 
   async function requestPrefetch(texts) {
     if (settings.translationProvider !== LOCAL_PROVIDER) {
-      return chrome.runtime.sendMessage({ type: "PREFETCH", texts, context: prefetchContext, provider: settings.translationProvider });
+      return chrome.runtime.sendMessage({ type: "PREFETCH", texts, language, context: prefetchContext, provider: settings.translationProvider });
     }
     const [text] = texts;
     const result = await requestTranslation(text);
@@ -410,34 +417,37 @@
     localSession = null;
   }
 
-  async function initializeLocalTranslator(api, signal) {
+  async function initializeLocalTranslator(api, pair, signal) {
     try {
-      const availability = await api.availability(LOCAL_TRANSLATION_PAIR);
+      const availability = await api.availability(pair);
       if (availability === "unavailable") return { error: "此瀏覽器無法使用 Chrome 本機翻譯。" };
       if (availability !== "available") return { error: "請在擴充功能設定按「下載模型」，啟用此網站的 Chrome 本機翻譯。" };
-      return { translator: await api.create({ ...LOCAL_TRANSLATION_PAIR, signal }) };
+      return { translator: await api.create({ ...pair, signal }) };
     } catch {
       return { error: "無法啟動 Chrome 本機翻譯，可重試或切換來源。" };
     }
   }
 
-  async function getLocalModelStatus() {
-    if (localModelDownload) return { state: "preparing", progress: localModelProgress };
+  const localPair = (sourceLanguage) => ({ sourceLanguage, targetLanguage: LOCAL_TRANSLATION_PAIR.targetLanguage });
+
+  async function getLocalModelStatus(sourceLanguage) {
+    const download = localModelDownloads.get(sourceLanguage);
+    if (download) return { state: "preparing", progress: download.progress, language: sourceLanguage };
+    let state = "unavailable";
     try {
-      return { state: await globalThis.Translator?.availability(LOCAL_TRANSLATION_PAIR) ?? "unavailable" };
-    } catch {
-      return { state: "unavailable" };
-    }
+      state = await globalThis.Translator?.availability(localPair(sourceLanguage)) ?? state;
+    } catch {}
+    return { state, language: sourceLanguage };
   }
 
-  async function downloadLocalModel() {
+  async function downloadLocalModel(sourceLanguage, download) {
     try {
       const translator = await globalThis.Translator.create({
-        ...LOCAL_TRANSLATION_PAIR,
+        ...localPair(sourceLanguage),
         signal: AbortSignal.timeout(180000),
         monitor(monitor) {
           monitor.addEventListener("downloadprogress", event => {
-            if (event.total > 0) localModelProgress = Math.round(event.loaded / event.total * 100);
+            if (event.total > 0) download.progress = Math.round(event.loaded / event.total * 100);
           });
         },
       });
@@ -455,7 +465,7 @@
     if (text.length > 2000) return { ok: false, error: "字幕內容過長，無法翻譯。" };
     if (!localSession) {
       const controller = new AbortController();
-      localSession = { controller, ready: initializeLocalTranslator(api, controller.signal) };
+      localSession = { controller, ready: initializeLocalTranslator(api, localPair(language), controller.signal) };
     }
     const session = localSession;
     const { translator, error } = await session.ready;
@@ -478,7 +488,7 @@
     if (inFlight.has(text)) return inFlight.get(text);
     const epoch = cacheEpoch;
     const request = settings.translationProvider === LOCAL_PROVIDER ? translateLocally(text)
-      : chrome.runtime.sendMessage({ type: "TRANSLATE", text, provider: settings.translationProvider });
+      : chrome.runtime.sendMessage({ type: "TRANSLATE", text, language, provider: settings.translationProvider });
     const pending = request
       .catch(() => ({ ok: false, error: "擴充功能連線中斷，請重新整理影片頁面。" }))
       .then((result) => {
@@ -496,10 +506,10 @@
       if (result?.ok && typeof result.text === "string" && result.text.trim()) {
         currentTranslation = result.text;
         state = "ready";
-        message = "英文與繁體中文字幕已同步顯示。";
+        message = "原文與繁體中文字幕已同步顯示。";
       } else {
         state = "error";
-        message = typeof result?.error === "string" ? result.error : "翻譯暫時無法使用，保留英文字幕。";
+        message = typeof result?.error === "string" ? result.error : "翻譯暫時無法使用，保留原文字幕。";
       }
       render();
     });
@@ -522,6 +532,20 @@
     }, Math.min(120, Math.max(0, deadline - now)));
   }
 
+  function setCaptionLanguage(nextLanguage) {
+    if (language === nextLanguage) return;
+    language = nextLanguage;
+    original.lang = language;
+    releaseLocalTranslator();
+    cacheEpoch += 1;
+    translated.clear();
+    inFlight.clear();
+    resetPrefetch();
+    selectedVtt = null;
+    clearShortsCaptionTimer();
+    clearCaption();
+  }
+
   function showCaption(text, nextSource) {
     source = nextSource;
     if (text === currentText) {
@@ -531,7 +555,7 @@
       }
       if (!text) {
         state = "waiting";
-        message = "等待下一句英文字幕；請確認播放器 CC 已選英文。";
+        message = WAIT_FOR_CAPTIONS;
       }
       positionOverlay();
       return;
@@ -540,7 +564,7 @@
     if (!text) {
       clearShortsCaptionTimer();
       state = "waiting";
-      message = "等待下一句英文字幕；請確認播放器 CC 已選英文。";
+      message = WAIT_FOR_CAPTIONS;
       return;
     }
     currentText = text;
@@ -553,7 +577,7 @@
       return;
     }
     state = "translating";
-    message = "正在翻譯目前的英文字幕。";
+    message = `正在翻譯${CAPTION_LANGUAGES[language]}字幕。`;
     const token = generation;
     render();
     if (isShorts() && nextSource === "dom" && settings.translationProvider !== LOCAL_PROVIDER) {
@@ -579,10 +603,11 @@
     if (!video || !settings.enabled) return;
     const candidates = isAppleTV ? Array.from(video.textTracks).filter(item => item.mode === "showing")
       : isYouTube ? Array.from(video.textTracks).filter(item => item.mode !== "disabled") : video.textTracks;
-    const selected = chooseEnglishTrack(candidates, track);
+    const selected = chooseCaptionTrack(candidates, track);
     if (selected !== track) {
       resetPrefetch(true);
-      restoreTrack(selected?.mode === "showing");
+      restoreTrack(Array.prototype.some.call(candidates, item =>
+        item !== track && item.mode === "showing" && ["subtitles", "captions", ""].includes(item.kind)));
       track = selected;
       clearCaption();
       if (track) track.addEventListener("cuechange", updateCaption);
@@ -601,18 +626,23 @@
     return Boolean(youtube && location.pathname.startsWith("/shorts/"));
   }
 
+  function youtubeSelection() {
+    return youtubeTracks.get(youtube.videoId(new URL(location.href)));
+  }
+
   function readYouTubeTimeline() {
-    if (!youtube || youtubeCCOff() || player?.matches(".ad-showing, .ad-interrupting")) return null;
-    const cues = youtubeTracks.get(youtube.videoId(new URL(location.href)))?.cues;
-    if (!cues) return null;
-    const language = player?.querySelector(".caption-window[lang]")?.getAttribute("lang");
-    return language && !youtube.ENGLISH.test(language) ? null : cues;
+    if (youtubeCCOff() || player?.matches(".ad-showing, .ad-interrupting")) return null;
+    const selection = youtubeSelection();
+    if (!selection?.cues) return null;
+    const tag = player?.querySelector(".caption-window[lang]")?.lang;
+    return (!tag || captionLanguage(tag) === selection.language) ? selection : null;
   }
 
   function requestShortsTimeline(text) {
     if (!isShorts() || !player || (!text && video.currentTime < 0.3)) return;
     const id = youtube.videoId(new URL(location.href));
-    if (!id || youtubeTracks.get(id)?.english === false || youtubeTracks.get(id)?.cues) return;
+    const selection = youtubeTracks.get(id);
+    if (!id || (selection && (!selection.language || selection.cues))) return;
     const now = Date.now();
     if (shortsRefresh?.id !== id) shortsRefresh = { id, attempts: 0, next: 0 };
     if (shortsRefresh.attempts >= 3 || now < shortsRefresh.next) return;
@@ -622,16 +652,28 @@
   }
 
   function readDomCaption() {
-    if (isAppleTV || (isYouTube && youtubeCCOff())) return "";
-    const showingOtherLanguage = Array.from(video?.textTracks || []).some((item) =>
-      item !== track && item.mode === "showing" && item.language && !/^en(?:-|$)/i.test(item.language));
-    if (showingOtherLanguage) return "";
-    return normalizeCaption(nativeElements().filter((element) => {
-      const language = element.getAttribute("lang") || (isYouTube ? element.closest(".caption-window")?.getAttribute("lang") : "");
-      if (language && !/^en(?:-|$)/i.test(language)) return false;
+    if (isAppleTV || (isYouTube && youtubeCCOff())) return null;
+    for (const item of video?.textTracks || []) {
+      if (item.mode === "showing" && item.language && !trackLanguage(item)) return null;
+    }
+    const selection = isYouTube ? youtubeSelection() : null;
+    const parts = [];
+    let selectedLanguage;
+    for (const element of nativeElements()) {
+      const tag = element.closest(isYouTube ? ".caption-window[lang], .ytp-caption-segment[lang]" : "[lang]:not(html, body)")?.lang;
+      const candidate = tag ? captionLanguage(tag) : selection ? selection.language : track ? trackLanguage(track) : undefined;
+      if (candidate === null || (candidate && selectedLanguage && selectedLanguage !== candidate)) continue;
       const computed = getComputedStyle(element);
-      return element.getClientRects().length > 0 && !element.closest("[hidden]") && computed.display !== "none" && (computed.visibility !== "hidden" || hiddenNative.has(element));
-    }).map((element) => element.textContent).join(" "));
+      if (!element.getClientRects().length || element.closest("[hidden]") || computed.display === "none"
+        || (computed.visibility === "hidden" && !hiddenNative.has(element))) continue;
+      selectedLanguage ||= candidate;
+      parts.push(element.textContent);
+    }
+    const text = normalizeCaption(parts.join(" "));
+    // Some players only render unlabelled cue text. Keep the last known language for punctuation or kanji-only lines.
+    selectedLanguage ||= selection?.language || (track && trackLanguage(track));
+    selectedLanguage ||= /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? "ja" : /\p{Script=Hangul}/u.test(text) ? "ko" : language;
+    return { text, language: selectedLanguage };
   }
 
   function updateCaption() {
@@ -651,12 +693,15 @@
     }
     selectTrack();
     if (isAppleTV || track?.cues?.length) {
+      if (track) setCaptionLanguage(trackLanguage(track));
       showCaption(cueText(track), track ? "track" : "none");
       refreshPrefetch();
       return;
     }
-    const cues = isYouTube ? readYouTubeTimeline() : null;
-    if (cues) {
+    const timeline = isYouTube ? readYouTubeTimeline() : null;
+    if (timeline) {
+      const { cues } = timeline;
+      setCaptionLanguage(timeline.language);
       const cue = cues[youtube.cueIndex(cues, video.currentTime)];
       if (cue) {
         showCaption(cue.startTime <= video.currentTime ? cue.text : "", "youtube");
@@ -664,8 +709,10 @@
         return;
       }
     }
-    let text = readDomCaption();
-    if (!cues) requestShortsTimeline(text);
+    const dom = readDomCaption();
+    if (dom) setCaptionLanguage(dom.language);
+    let text = dom?.text || "";
+    if (!timeline) requestShortsTimeline(text);
     if (blockedDomText && text === blockedDomText && Date.now() < blockedDomUntil) text = "";
     else {
       blockedDomText = "";
@@ -677,7 +724,7 @@
 
   function onSeeking() {
     resetPrefetch();
-    blockedDomText = currentText || readDomCaption();
+    blockedDomText = currentText || readDomCaption()?.text || "";
     blockedDomUntil = Infinity;
     seeking = true;
     clearCaption();
@@ -692,14 +739,15 @@
   function onMediaReset() {
     clearShortsCaptionTimer();
     resetPrefetch(true);
-    blockedDomText = currentText || readDomCaption();
+    blockedDomText = currentText || readDomCaption()?.text || "";
     blockedDomUntil = Date.now() + 750;
     seeking = false;
     clearCaption();
     restoreTrack();
+    setCaptionLanguage("en");
     source = "none";
     state = "waiting";
-    message = "等待新影片的英文字幕。";
+    message = "等待新影片的字幕。";
   }
 
   const videoEvents = {
@@ -736,7 +784,7 @@
       for (const [event, listener] of Object.entries(videoEvents)) video.removeEventListener(event, listener);
       video.textTracks.removeEventListener("addtrack", updateCaption);
       video.textTracks.removeEventListener("removetrack", updateCaption);
-      if (isAppleTV) video.textTracks.removeEventListener("change", updateCaption);
+      video.textTracks.removeEventListener("change", updateCaption);
       resizeObserver.unobserve(video);
     }
     video = next;
@@ -744,16 +792,17 @@
     seeking = false;
     source = "none";
     state = settings.enabled ? "waiting" : "disabled";
-    message = video ? "請在播放器 CC 選擇 English 字幕。" : `尚未偵測到 ${name} 影片。`;
+    setCaptionLanguage("en");
+    message = video ? SELECT_CAPTIONS : `尚未偵測到 ${name} 影片。`;
     if (video) {
       if (player && !isAppleTV) captionObserver.observe(player, {
         childList: true, characterData: true, subtree: true,
-        ...(isYouTube ? { attributeFilter: ["aria-pressed", "lang"] } : {}),
+        attributeFilter: isYouTube ? ["aria-pressed", "lang"] : ["lang"],
       });
       for (const [event, listener] of Object.entries(videoEvents)) video.addEventListener(event, listener);
       video.textTracks.addEventListener("addtrack", updateCaption);
       video.textTracks.addEventListener("removetrack", updateCaption);
-      if (isAppleTV) video.textTracks.addEventListener("change", updateCaption);
+      video.textTracks.addEventListener("change", updateCaption);
       resizeObserver.observe(video);
       updateCaption();
     }
@@ -829,7 +878,7 @@
     } else {
       if (!wasEnabled) {
         state = "waiting";
-        message = "等待英文字幕。";
+        message = WAIT_FOR_CAPTIONS;
       }
       tick();
       render();
@@ -852,15 +901,16 @@
       || (data.videoId !== current && !isShorts())
       || typeof data.track !== "string" || data.track.length > 512) return;
     const previous = youtubeTracks.get(data.videoId);
+    const language = captionLanguage(data.language);
     if (data.type === "track") {
       if (previous?.track === data.track) return;
-      rememberYouTubeTrack(data.videoId, { track: data.track, english: data.english === true, cues: null }, current);
+      rememberYouTubeTrack(data.videoId, { track: data.track, language, cues: null }, current);
       if (data.videoId === current && prefetchMode === "youtube") resetPrefetch();
-    } else if (data.type === "captions" && data.english === true) {
-      if (previous && previous.track !== data.track) return;
+    } else if (data.type === "captions" && language) {
+      if (previous && (previous.track !== data.track || previous.language !== language)) return;
       const cues = youtube.parseTimedText(data.raw);
       if (!cues.length) return;
-      rememberYouTubeTrack(data.videoId, { track: data.track, english: true, cues }, current);
+      rememberYouTubeTrack(data.videoId, { track: data.track, language, cues }, current);
     } else return;
     if (data.videoId === current) tick();
   }
@@ -908,19 +958,22 @@
 
   function onMessage(request, _sender, respond) {
     if (request?.type === "GET_LOCAL_MODEL_STATUS") {
-      void getLocalModelStatus().then(respond);
+      void getLocalModelStatus(language).then(respond);
       return true;
     }
     if (request?.type === "DOWNLOAD_LOCAL_MODEL") {
-      localModelDownload ??= downloadLocalModel().finally(() => {
-        localModelDownload = null;
-        localModelProgress = null;
-      });
-      void localModelDownload.then(respond);
+      const sourceLanguage = language;
+      let download = localModelDownloads.get(sourceLanguage);
+      if (!download) {
+        download = { progress: null };
+        download.ready = downloadLocalModel(sourceLanguage, download).finally(() => localModelDownloads.delete(sourceLanguage));
+        localModelDownloads.set(sourceLanguage, download);
+      }
+      void download.ready.then(result => respond({ ...result, language: sourceLanguage }));
       return true;
     }
     if (request?.type !== "GET_STATUS") return;
-    respond({ site, enabled: settings.enabled, videoFound: Boolean(video), source, state, message,
+    respond({ site, enabled: settings.enabled, videoFound: Boolean(video), source, state, message, language,
       ...(settings.translationProvider === LOCAL_PROVIDER ? { cacheCount: translated.size } : {}),
       prefetch: { available: prefetchMode !== "none", mode: prefetchMode,
         ready: upcoming.filter(text => translated.has(text)).length, total: upcoming.length,

@@ -6,6 +6,7 @@
   // A transcript export reads the whole track once, so long auto-generated captions get a larger budget.
   const MAX_EXPORT_BODY = 8 * 1024 * 1024;
   const ENGLISH = /^en(?:[-_]|$)/i;
+  const SUPPORTED = /^(en|ja|ko)(?:[-_]|$)/i;
   const originalFetch = window.fetch;
   const xhr = XMLHttpRequest.prototype;
   const originalOpen = xhr.open;
@@ -46,7 +47,9 @@
         || !lang) return null;
       const track = JSON.stringify(["lang", "kind", "name", "tlang"].map(key => params.get(key) || ""));
       if (track.length > 512) return null;
-      return { videoId: id, track, english: ENGLISH.test(lang) && !params.get("tlang") };
+      const translated = params.get("tlang");
+      const language = SUPPORTED.exec(translated || lang)?.[1].toLowerCase() || null;
+      return { videoId: id, track, language, english: ENGLISH.test(lang) && !translated };
     } catch {
       return null;
     }
@@ -61,11 +64,11 @@
     const page = new URL(location.href);
     const request = captionRequest(url, page);
     if (!request) return null;
-    if (!enabled) {
-      // Bilingual subtitles are off: only a pending export listens, and only for English tracks.
-      return request.english && transcriptWaiters.has(request.videoId)
-        ? { selection: { ...request, delivered: 0, exportOnly: true }, sequence: ++sequence } : null;
+    // A temporary English track requested by transcript export is not the live caption selection.
+    if (transcriptWaiters.has(request.videoId)) {
+      return request.english ? { selection: { ...request, delivered: 0, exportOnly: true }, sequence: ++sequence } : null;
     }
+    if (!enabled) return null;
     let selection = selections.get(request.videoId);
     if (request.track !== selection?.track) {
       selection = { ...request, delivered: 0 };
@@ -77,7 +80,7 @@
       const oldestInactive = [...selections.keys()].find(id => id !== videoId(page));
       selections.delete(oldestInactive);
     }
-    return request.english ? { selection, sequence: ++sequence } : null;
+    return request.language ? { selection, sequence: ++sequence } : null;
   }
 
   function isCurrent(request) {
@@ -106,7 +109,7 @@
       transcriptWaiters.get(selection.videoId)?.(raw);
     }
     if (!selection.exportOnly && raw.length <= MAX_BODY) {
-      publish("captions", { videoId: selection.videoId, track: selection.track, english: selection.english, raw });
+      publish("captions", { videoId: selection.videoId, track: selection.track, language: selection.language, raw });
     }
   }
 
@@ -183,8 +186,9 @@
         const playerId = player.getVideoData?.()?.video_id || player.getPlayerResponse?.()?.videoDetails?.videoId;
         const track = player.getOption?.("captions", "track");
         const language = track?.languageCode || player.querySelector(".caption-window[lang]")?.getAttribute("lang");
-        if (playerId !== id || player.isSubtitlesOn?.() !== true || !/^en(?:[-_]|$)/i.test(language || "")
-          || track?.translationLanguage || typeof player.setOption !== "function") continue;
+        if (playerId !== id || player.isSubtitlesOn?.() !== true
+          || !SUPPORTED.test(track?.translationLanguage?.languageCode || language || "")
+          || typeof player.setOption !== "function") continue;
         reloadedPlayers.set(player, id);
         player.setOption("captions", "reload", true);
         return;

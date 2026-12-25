@@ -57,7 +57,7 @@ async function handle(message) {
       case "signout": result = await account.signOut(); break;
       case "model": await plan.setModel(message.model); break;
       case "resume": plan.resumeUsage(); send({ event: "connection-changed" }); break;
-      case "translate": result = { translations: await plan.translate(message.texts, controller.signal) }; break;
+      case "translate": result = { translations: await plan.translate(message.texts, controller.signal, message.language) }; break;
     }
     if (!controller.signal.aborted) send({ id: message.id, ok: true, ...result });
   } catch (error) {

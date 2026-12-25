@@ -38,7 +38,7 @@ test("Google subtitle sources isolate their session caches", async () => {
   assert.equal((await restored.translate('A < B & "C"')).text, "字典介面 <安全>");
 });
 
-test("every cloud provider exists in the translator and requests Traditional Chinese", async () => {
+test("every cloud provider sends the selected subtitle language and targets Traditional Chinese", async () => {
   const { TRANSLATION_PROVIDERS, LOCAL_PROVIDER, CHATGPT_PROVIDER, LOCAL_TRANSLATION_PAIR } = globalThis.UdemyDual;
   assert.deepEqual(TRANSLATION_PROVIDERS.filter(name => name !== LOCAL_PROVIDER && name !== CHATGPT_PROVIDER), [...PROVIDER_NAMES]);
   assert.deepEqual(LOCAL_TRANSLATION_PAIR, { sourceLanguage: "en", targetLanguage: "zh-Hant" });
@@ -48,12 +48,32 @@ test("every cloud provider exists in the translator and requests Traditional Chi
       request = { url, options };
       throw new TypeError("offline");
     } });
-    await translator.translate("Hello");
-    const params = new URL(request.url).searchParams;
-    const target = params.get("tl") ?? params.get("to") ?? params.get("langpair")?.split("|")[1];
-    assert.equal(target, provider === "microsoft" ? "zh-Hant" : "zh-TW", provider);
-    assert.equal(request.options.credentials, "omit");
-    assert.equal(request.options.redirect, "error");
+    for (const [language, text] of [["en", "Hello"], ["ja", "こんにちは"], ["ko", "안녕하세요"]]) {
+      await translator.translate(text, { language });
+      const params = new URL(request.url).searchParams;
+      const pair = params.get("langpair")?.split("|");
+      assert.equal(params.get("sl") ?? params.get("from") ?? pair?.[0], language, provider);
+      assert.equal(params.get("tl") ?? params.get("to") ?? pair?.[1], provider === "microsoft" ? "zh-Hant" : "zh-TW", provider);
+      assert.equal(request.options.credentials, "omit");
+      assert.equal(request.options.redirect, "error");
+    }
+  }
+});
+
+test("identical captions in different languages do not share pending or persisted translations", async () => {
+  const storage = memoryStorage();
+  const translator = createTranslator({ storage, minInterval: 0, fetchImpl: async url => {
+    const language = new URL(url).searchParams.get("sl");
+    return reply({ ja: "確認", ko: "驗證" }[language]);
+  } });
+  const caption = "確認";
+  const languages = ["ja", "ko"];
+  assert.deepEqual((await Promise.all(languages.map(language => translator.translate(caption, { language })))).map(r => r.text),
+    ["確認", "驗證"]);
+  const restored = createTranslator({ storage, fetchImpl: () => assert.fail("expected cached translations") });
+  for (const [index, language] of languages.entries()) {
+    assert.deepEqual(await restored.translate(caption, { language }),
+      { ok: true, text: ["確認", "驗證"][index], cached: true });
   }
 });
 
@@ -61,17 +81,18 @@ test("ChatGPT groups one video's speculative captions and caches them by origina
   const calls = [];
   const translator = createTranslator({
     provider: "chatgpt", minInterval: 0,
-    runBatch: async texts => {
-      calls.push(texts);
+    runBatch: async (texts, _signal, language) => {
+      calls.push([language, texts]);
       return { ok: true, translations: texts.map(text => `繁中：${text}`) };
     },
   });
-  const results = await Promise.all(["First", "Second", "Third"].map(text =>
-    translator.translate(text, { priority: "prefetch", owner: "one-video" })));
-  assert.deepEqual(calls, [["First", "Second", "Third"]]);
-  assert.deepEqual(results.map(result => result.text), ["繁中：First", "繁中：Second", "繁中：Third"]);
-  assert.deepEqual(await translator.translate("Second"), { ok: true, text: "繁中：Second", cached: true });
-  assert.equal(calls.length, 1);
+  const captions = [["ja", "最初"], ["ko", "처음"], ["ja", "次へ"]];
+  const results = await Promise.all(captions.map(([language, text]) =>
+    translator.translate(text, { priority: "prefetch", owner: "one-video", language })));
+  assert.deepEqual(calls, [["ja", ["最初", "次へ"]], ["ko", ["처음"]]]);
+  assert.deepEqual(results.map(result => result.text), ["繁中：最初", "繁中：처음", "繁中：次へ"]);
+  assert.deepEqual(await translator.translate("次へ", { language: "ja" }), { ok: true, text: "繁中：次へ", cached: true });
+  assert.equal(calls.length, 2);
 });
 
 test("cancelling a ChatGPT lookahead aborts the obsolete batch while preserving another owner", async () => {

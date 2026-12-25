@@ -1,16 +1,27 @@
 (function (root) {
   "use strict";
 
-  function isEnglishTrack(track) {
-    const language = String(track.language || "").toLowerCase();
-    if (language) return /^en(?:[-_]|$)/.test(language);
-    return /\benglish\b|英語|英语|英文/i.test(track.label || "");
+  const { captionLanguage } = root.UdemyDual;
+
+  function trackLanguage(track) {
+    if (track.language) return captionLanguage(track.language);
+    const label = track.label || "";
+    if (/\benglish\b|英語|英语|英文/i.test(label)) return "en";
+    if (/\bjapanese\b|日本語|日文|日語/i.test(label)) return "ja";
+    if (/\bkorean\b|한국어|韓文|韓語|韩语/i.test(label)) return "ko";
+    return null;
   }
 
-  function chooseEnglishTrack(tracks, preferred = null) {
-    const eligible = Array.from(tracks || []).filter((track) =>
-      ["subtitles", "captions", ""].includes(track.kind || "") && isEnglishTrack(track));
-    return eligible.find((track) => track.mode === "showing") || (eligible.includes(preferred) ? preferred : null) || eligible[0] || null;
+  function isEnglishTrack(track) {
+    return trackLanguage(track) === "en";
+  }
+
+  function chooseCaptionTrack(tracks, preferred = null) {
+    const candidates = Array.from(tracks).filter(track => ["subtitles", "captions", ""].includes(track.kind || ""));
+    const showing = candidates.filter(track => track.mode === "showing");
+    if (showing.length) return showing.find(trackLanguage) || null;
+    if (candidates.includes(preferred)) return preferred;
+    return candidates.find(track => track.mode === "hidden" && trackLanguage(track)) || candidates.find(isEnglishTrack) || null;
   }
 
   function stripCueMarkup(text) {
@@ -56,5 +67,5 @@
     return result;
   }
 
-  root.UdemyCaption = Object.freeze({ isEnglishTrack, chooseEnglishTrack, stripCueMarkup, cueText, pictureRect, upcomingTexts });
+  root.UdemyCaption = Object.freeze({ isEnglishTrack, trackLanguage, chooseCaptionTrack, stripCueMarkup, cueText, pictureRect, upcomingTexts });
 })(globalThis);

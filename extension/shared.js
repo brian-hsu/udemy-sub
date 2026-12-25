@@ -2,7 +2,12 @@
   "use strict";
 
   const LOCAL_PROVIDER = "chromelocal";
+  const CAPTION_LANGUAGES = Object.freeze({ en: "英文", ja: "日文", ko: "韓文" });
   const LOCAL_TRANSLATION_PAIR = Object.freeze({ sourceLanguage: "en", targetLanguage: "zh-Hant" });
+
+  function captionLanguage(value) {
+    return typeof value === "string" ? /^(en|ja|ko)(?:[-_]|$)/i.exec(value)?.[1].toLowerCase() || null : null;
+  }
   const LOCAL_MODEL_REVISION = "localModelRevision";
   const CHATGPT_PROVIDER = "chatgpt";
   const CHATGPT_REVISION = "chatgptConnectionRevision";
@@ -151,7 +156,7 @@
     for (const [key, value] of Object.entries(values)) element.style.setProperty(key, value);
   }
 
-  root.UdemyDual = Object.freeze({ SITES, TRANSLATION_PROVIDERS, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR,
+  root.UdemyDual = Object.freeze({ SITES, TRANSLATION_PROVIDERS, LOCAL_PROVIDER, LOCAL_TRANSLATION_PAIR, CAPTION_LANGUAGES, captionLanguage,
     LOCAL_MODEL_REVISION, CHATGPT_PROVIDER, CHATGPT_REVISION, DEFAULT_SETTINGS, siteFromUrl, normalizeSettings,
     normalizeSiteSettings, normalizeCaption, applySubtitleStyle, subtitleBackground, isWebPageUrl, udemyCourseFromUrl,
     youtubeVideoFromUrl, PAGE_TRANSLATION_COMMAND, PAGE_TRANSLATION_MAX_TEXT, PAGE_TRANSLATION_MAX_BATCH, PAGE_TRANSLATION_MAX_QUERY,

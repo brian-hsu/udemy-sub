@@ -1,6 +1,6 @@
 import "../shared.js";
 
-const { normalizeCaption, siteFromUrl } = globalThis.UdemyDual;
+const { normalizeCaption, siteFromUrl, CAPTION_LANGUAGES } = globalThis.UdemyDual;
 export const CACHE_KEY = "udemyDualTranslationCacheV1";
 const MAX_TEXT = 2000;
 const CACHE_TTL = 24 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ function failure(code, error) {
 const DISABLED = () => failure("DISABLED", "雙字幕已關閉。");
 const INVALID = () => failure("INVALID_TEXT", "字幕內容為空或過長，無法翻譯。");
 const CANCELLED = () => failure("CANCELLED", "已取消不再需要的預先翻譯。");
-const BUSY = () => failure("QUEUE_FULL", "字幕翻譯忙碌中，請稍候；英文字幕仍可使用。");
+const BUSY = () => failure("QUEUE_FULL", "字幕翻譯忙碌中，請稍候；原文字幕仍可使用。");
 
 export function isAllowedSender(sender, extensionId, { extensionOnly = false } = {}) {
   if (!sender || sender.id !== extensionId || typeof sender.url !== "string") return false;
@@ -94,15 +94,15 @@ const PROVIDERS = {
   },
   googledict: {
     cacheSuffix: ":googledict",
-    build: (text) => ({ url: googleDictUrl([text], "en"), init: { method: "GET" } }),
+    build: (text, language) => ({ url: googleDictUrl([text], language), init: { method: "GET" } }),
     parse: parseGoogleDictTranslation,
   },
   mymemory: {
     cacheSuffix: ":mymemory",
     maxBytes: MYMEMORY_MAX_BYTES,
-    build: (text) => {
+    build: (text, language) => {
       const url = new URL("https://api.mymemory.translated.net/get");
-      url.search = new URLSearchParams({ q: text, langpair: "en|zh-TW" });
+      url.search = new URLSearchParams({ q: text, langpair: `${language}|zh-TW` });
       return { url: url.href, init: { method: "GET" } };
     },
     parse: parseMyMemoryTranslation,
@@ -110,9 +110,9 @@ const PROVIDERS = {
   },
   microsoft: {
     cacheSuffix: ":microsoft",
-    build: (text) => {
+    build: (text, language) => {
       const url = new URL("https://edge.microsoft.com/translate/translatetext");
-      url.search = new URLSearchParams({ from: "en", to: "zh-Hant", isEnterpriseClient: "false" });
+      url.search = new URLSearchParams({ from: language, to: "zh-Hant", isEnterpriseClient: "false" });
       return {
         url: url.href,
         init: {
@@ -149,6 +149,7 @@ export function createTranslator({
   const spec = runBatch ? { cacheSuffix: `:${provider}` } : Object.hasOwn(PROVIDERS, provider) ? PROVIDERS[provider] : null;
   if (!spec) throw new TypeError("Unknown translation provider");
   const cacheKey = `${cachePrefix}${spec.cacheSuffix}`;
+  const textKey = (text, language) => language === sourceLanguage && !text.includes("\0") ? text : `${language}\0${text}`;
   const cache = new Map();
   const pending = new Map();
   const queue = [];
@@ -178,7 +179,7 @@ export function createTranslator({
       for (const entry of saved.entries.slice(-cacheLimit)) {
         if (!Array.isArray(entry) || entry.length !== 3) continue;
         const [text, translated, at] = entry;
-        if (typeof text !== "string" || !text || text.length > MAX_TEXT
+        if (typeof text !== "string" || !text || text.length > MAX_TEXT + 5
           || typeof translated !== "string" || !translated || translated.length > MAX_TEXT * 4
           || !Number.isFinite(at) || at > now() || now() - at > CACHE_TTL) continue;
         cache.set(text, { text: translated, at });
@@ -199,12 +200,12 @@ export function createTranslator({
 
   function cooldownFailure() {
     return {
-      ...failure("RATE_LIMITED", "翻譯服務暫時限制請求，請稍候約一分鐘；英文字幕仍可使用。"),
+      ...failure("RATE_LIMITED", "翻譯服務暫時限制請求，請稍候約一分鐘；原文字幕仍可使用。"),
       retryAfterMs: Math.max(0, cooldownUntil - now()),
     };
   }
 
-  async function request(text, requestGeneration, requestEnabledGeneration) {
+  async function request({ text, language, key, generation: requestGeneration, enabledGeneration: requestEnabledGeneration }) {
     const isDisabled = () => !enabled || requestEnabledGeneration !== enabledGeneration;
     if (isDisabled()) return DISABLED();
     if (now() < cooldownUntil) return cooldownFailure();
@@ -215,7 +216,7 @@ export function createTranslator({
     controllers.add(controller);
     const timeout = scheduleTimeout(() => controller.abort(), requestTimeout);
     try {
-      const { url, init } = spec.build(text, sourceLanguage);
+      const { url, init } = spec.build(text, language);
       const response = await fetchImpl(url, {
         ...init,
         credentials: "omit",
@@ -234,20 +235,20 @@ export function createTranslator({
       }
       if (response.status === 403) {
         cooldownUntil = now() + 60000;
-        return failure("SERVICE_BLOCKED", "免金鑰翻譯服務暫時拒絕存取，請稍後再試；英文字幕仍可使用。");
+        return failure("SERVICE_BLOCKED", "免金鑰翻譯服務暫時拒絕存取，請稍後再試；原文字幕仍可使用。");
       }
       if (!response.ok) return failure("HTTP_ERROR", `翻譯服務暫時無法使用（${response.status}），請稍後再試。`);
       const payload = await response.json();
       if (isDisabled()) return DISABLED();
       if (spec.quotaExceeded?.(payload)) {
         cooldownUntil = now() + 10 * 60000;
-        return failure("RATE_LIMITED", "此翻譯來源今日免費額度已用完，請改用其他來源；英文字幕仍可使用。");
+        return failure("RATE_LIMITED", "此翻譯來源今日免費額度已用完，請改用其他來源；原文字幕仍可使用。");
       }
       const translated = spec.parse(payload);
       if (!translated) return failure("INVALID_RESPONSE", "翻譯服務回傳的內容無法辨識，請稍後再試。");
       if (requestGeneration === generation) {
-        cache.delete(text);
-        cache.set(text, { text: translated, at: now() });
+        cache.delete(key);
+        cache.set(key, { text: translated, at: now() });
         trimCache();
         await persist();
       }
@@ -256,10 +257,10 @@ export function createTranslator({
     } catch (error) {
       if (isDisabled()) return DISABLED();
       if (error?.name === "AbortError" || controller.signal.aborted) {
-        return failure("TIMEOUT", "翻譯連線逾時，請確認網路後重試；英文字幕仍可使用。");
+        return failure("TIMEOUT", "翻譯連線逾時，請確認網路後重試；原文字幕仍可使用。");
       }
       if (error instanceof SyntaxError) return failure("INVALID_RESPONSE", "翻譯服務回傳的內容無法辨識，請稍後再試。");
-      return failure("NETWORK_ERROR", "無法連線到翻譯服務，請確認網路；英文字幕仍可使用。");
+      return failure("NETWORK_ERROR", "無法連線到翻譯服務，請確認網路；原文字幕仍可使用。");
     } finally {
       cancelTimeout(timeout);
       controllers.delete(controller);
@@ -267,7 +268,7 @@ export function createTranslator({
   }
 
   function finish(job, result) {
-    if (pending.get(job.text) === job) pending.delete(job.text);
+    if (pending.get(job.key) === job) pending.delete(job.key);
     job.resolve(result);
   }
 
@@ -277,7 +278,7 @@ export function createTranslator({
     const batch = { jobs, controller };
     for (const job of jobs) job.batch = batch;
     try {
-      const result = await runBatch(jobs.map(job => job.text), controller.signal);
+      const result = await runBatch(jobs.map(job => job.text), controller.signal, jobs[0].language);
       if (!enabled || jobs[0].enabledGeneration !== enabledGeneration) return jobs.map(DISABLED);
       if (controller.signal.aborted) return jobs.map(CANCELLED);
       if (!result?.ok) {
@@ -294,8 +295,8 @@ export function createTranslator({
         const translated = normalizeCaption(result.translations[index]);
         if (!translated || translated.length > MAX_TEXT * 4) return failure("INVALID_RESPONSE", "ChatGPT 回傳的譯文無法辨識。");
         if (job.generation === generation) {
-          cache.delete(job.text);
-          cache.set(job.text, { text: translated, at: now() });
+          cache.delete(job.key);
+          cache.set(job.key, { text: translated, at: now() });
         }
         return { ok: true, text: translated, cached: false };
       });
@@ -312,7 +313,7 @@ export function createTranslator({
     const owner = first.owners.values().next().value;
     for (let index = 0; index < queue.length && jobs.length < 12;) {
       const job = queue[index];
-      if (job.priority === "prefetch" && job.owners.has(owner)) jobs.push(queue.splice(index, 1)[0]);
+      if (job.priority === "prefetch" && job.language === first.language && job.owners.has(owner)) jobs.push(queue.splice(index, 1)[0]);
       else index += 1;
     }
     return jobs;
@@ -346,7 +347,7 @@ export function createTranslator({
         if (job.speculative) activePrefetch += 1;
         active += 1;
         nextStart = now() + minInterval;
-        const result = runBatch ? requestBatch(jobs) : request(job.text, job.generation, job.enabledGeneration).then(item => [item]);
+        const result = runBatch ? requestBatch(jobs) : request(job).then(item => [item]);
         result
           .then((results) => jobs.forEach((item, index) => finish(item, results[index])), () => {
             for (const item of jobs) finish(item, failure("NETWORK_ERROR", "翻譯暫時無法使用，請稍後再試。"));
@@ -362,21 +363,25 @@ export function createTranslator({
     }
   }
 
-  async function translate(rawText, { priority = "foreground", owner = "default" } = {}) {
+  async function translate(rawText, { priority = "foreground", owner = "default", language = sourceLanguage } = {}) {
     await ready;
     if (!enabled) return DISABLED();
     if (typeof rawText !== "string" || rawText.length > MAX_TEXT) return INVALID();
+    if (typeof language !== "string" || (language !== sourceLanguage && !Object.hasOwn(CAPTION_LANGUAGES, language))) {
+      return failure("INVALID_LANGUAGE", "這個字幕語言目前不支援翻譯。");
+    }
     const text = normalizeCaption(rawText);
     if (!text || text.length > MAX_TEXT) return INVALID();
+    const key = textKey(text, language);
     trimCache();
-    const found = cache.get(text);
+    const found = cache.get(key);
     if (found) {
-      cache.delete(text);
-      cache.set(text, found);
+      cache.delete(key);
+      cache.set(key, found);
       return { ok: true, text: found.text, cached: true };
     }
     const speculative = priority === "prefetch";
-    const existing = pending.get(text);
+    const existing = pending.get(key);
     if (existing) {
       if (!speculative && existing.priority === "prefetch") {
         existing.priority = "foreground";
@@ -400,10 +405,10 @@ export function createTranslator({
     }
     let resolveJob;
     const result = new Promise((resolve) => { resolveJob = resolve; });
-    const job = { text, generation, enabledGeneration, resolve: resolveJob, promise: result,
+    const job = { text, language, key, generation, enabledGeneration, resolve: resolveJob, promise: result,
       priority: speculative ? "prefetch" : "foreground", owners: new Set(speculative ? [owner] : []),
       started: false, speculative: false };
-    pending.set(text, job);
+    pending.set(key, job);
     queue.push(job);
     if (runBatch) queueMicrotask(() => void pump());
     else void pump();

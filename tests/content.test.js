@@ -3,24 +3,27 @@ import assert from "node:assert/strict";
 import "../extension/shared.js";
 import "../extension/content/helpers.js";
 
-const { chooseEnglishTrack, isEnglishTrack, stripCueMarkup, cueText, pictureRect, upcomingTexts } = globalThis.UdemyCaption;
+const { chooseCaptionTrack, trackLanguage, isEnglishTrack, stripCueMarkup, cueText, pictureRect, upcomingTexts } = globalThis.UdemyCaption;
 
-test("English track selection prefers the active English track and rejects contradictory language tags", () => {
-  const disabled = { kind: "subtitles", language: "en-US", mode: "disabled" };
-  const showing = { kind: "captions", language: "en", mode: "showing" };
+test("caption selection follows the viewer's language rather than keeping a previously active track", () => {
+  const english = { kind: "captions", language: "en-US", mode: "hidden" };
+  const japanese = { kind: "subtitles", language: "ja-JP", mode: "showing" };
+  const korean = { kind: "captions", language: "KO_kr", mode: "showing" };
   const french = { kind: "subtitles", language: "fr", label: "English", mode: "showing" };
-  assert.equal(chooseEnglishTrack([french, disabled, showing]), showing);
-  assert.equal(chooseEnglishTrack([french, disabled]), disabled);
-  const hidden = { kind: "captions", language: "en", mode: "hidden" };
-  assert.equal(chooseEnglishTrack([disabled, hidden], hidden), hidden);
-  assert.equal(chooseEnglishTrack([disabled, hidden, showing], hidden), showing);
-  assert.equal(chooseEnglishTrack([french]), null);
+  assert.equal(chooseCaptionTrack([english, french, japanese], english), japanese);
+  assert.equal(chooseCaptionTrack([english, korean], english), korean);
+  assert.equal(chooseCaptionTrack([english, french], english), null);
+  assert.equal(chooseCaptionTrack([english], english), english);
+  assert.equal(chooseCaptionTrack([{ ...english, mode: "disabled" }]).language, "en-US");
+  assert.equal(trackLanguage({ label: "日本語 [Auto]" }), "ja");
+  assert.equal(trackLanguage({ label: "한국어" }), "ko");
   assert.equal(isEnglishTrack({ language: "", label: "English [Auto]" }), true);
+  assert.equal(isEnglishTrack({ language: "ja", label: "English" }), false);
   assert.equal(isEnglishTrack({ language: "enochian" }), false);
 });
 
 test("metadata tracks and unknown languages are not treated as English subtitles", () => {
-  assert.equal(chooseEnglishTrack([{ kind: "metadata", language: "en" }, { kind: "subtitles", language: "" }]), null);
+  assert.equal(chooseCaptionTrack([{ kind: "metadata", language: "en" }, { kind: "subtitles", language: "" }]), null);
 });
 
 test("cue cleanup strips WebVTT formatting, preserves comparison text, and normalizes whitespace", () => {
